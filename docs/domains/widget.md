@@ -10,7 +10,9 @@ windows or lives on the desktop layer, like part of the wallpaper.
 - List **all tasks of every category** (session 4; before that only the default "Tasks" category). Each row shows
   the category's short label (e.g. `sdy`). It doesn't follow the main window's category filter chips.
 - Each task has a **square checkbox with rounded corners** to mark it as done.
-- A toggle in the widget shows or hides done tasks. The choice is remembered.
+- A ticked task **stays** in the widget and moves down to the **Done** section at the bottom (newest done
+  first) until it is auto-archived. Unticking moves it back (to Doing). There is no show/hide-done toggle
+  anymore; the `widgetShowDone` setting is unused.
 - Click a task to open it in the main window.
 - Remember position and visibility between launches.
 
@@ -46,14 +48,14 @@ Setting `widgetMode` (see [desktop-shell](desktop-shell.md)):
 - **on-desktop:** stays behind all app windows, stays visible after Win+D, and checkboxes, clicks and
   dragging work. It re-attaches after Explorer restarts or the display layout changes.
 - **always-on-top:** stays above other windows.
-- Switching modes keeps size, position, opacity and the show-done toggle.
+- Switching modes keeps size, position and opacity.
 
 ## Decisions (session 3)
 - Opacity is adjustable (slider 40–100% in the widget header, saved as `widgetOpacity`). No click-through.
 - Only on the current virtual desktop.
 - Rows: checkbox, title, priority label (if in `visiblePriorities`), due day (red when overdue), short category label (session 4).
-- Sections Doing, To do, Done (Done only with the toggle); inside each, soonest due first and tasks
-  without a due date last, in board order.
+- Sections Doing, To do, Done; inside Doing and To do, soonest due first and tasks without a due date
+  last, in board order. (Later: Done is always shown, most recently completed first.)
 - A quick-add input at the bottom adds to Tasks / To do.
 - Resizable; default about 280×360 at the top-right of the primary screen. Size, position and on/off
   are remembered. Closing it (its ✕, Alt+F4 or the tray) turns the widget off.

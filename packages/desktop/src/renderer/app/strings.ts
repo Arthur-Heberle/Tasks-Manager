@@ -108,7 +108,6 @@ export const t = {
 
   widget: {
     title: 'All tasks',
-    showDone: 'Show done tasks',
     opacity: 'Opacity',
     close: 'Close widget',
     quickAdd: 'Add to Tasks…',

@@ -40,26 +40,21 @@ describe('widget ordering', () => {
     expect(list.sort(compareForWidget).map((t) => t.title)).toEqual(['soon', 'later', 'undated-1', 'undated-2']);
   });
 
-  it('every category, Doing → To do → Done (done optional), no archived', () => {
+  it('every category, Doing → To do → Done (always, newest done first), no archived', () => {
     const list = [
       task({ title: 'todo' }),
       task({ title: 'doing', status: 'doing' }),
-      task({ title: 'done', status: 'done' }),
+      task({ title: 'done earlier', status: 'done', completedAt: '2026-12-01T08:00:00.000Z', position: 0 }),
+      task({ title: 'done just now', status: 'done', completedAt: '2026-12-01T09:00:00.000Z', position: 1 }),
       task({ title: 'other', categoryId: 'work' }),
       task({ title: 'archived', archivedAt: '2026-01-01T00:00:00.000Z' }),
     ];
-    const names = (showDone: boolean) =>
-      widgetSections(list, showDone).map((s) => [s.status, s.tasks.map((t) => t.title)]);
-    expect(names(false)).toEqual([
+    expect(widgetSections(list).map((s) => [s.status, s.tasks.map((t) => t.title)])).toEqual([
       ['doing', ['doing']],
       ['todo', ['todo', 'other']],
+      ['done', ['done just now', 'done earlier']],
     ]);
-    expect(names(true)).toEqual([
-      ['doing', ['doing']],
-      ['todo', ['todo', 'other']],
-      ['done', ['done']],
-    ]);
-    expect(widgetSections([], true)).toEqual([]);
+    expect(widgetSections([])).toEqual([]);
   });
 });
 
@@ -83,17 +78,18 @@ describe('widget UI', () => {
     expect(await screen.findByText('From Claude')).toBeInTheDocument();
   });
 
-  it('the checkbox completes; done tasks show only with the toggle, which is remembered', async () => {
+  it('a ticked task stays in the widget and moves down to Done; unticking moves it back', async () => {
     const t = fake.board.tasks.create({ title: 'Water plants' });
+    fake.board.tasks.create({ title: 'Buy milk' });
     render(<WidgetApp api={fake.api} />);
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Mark “Water plants” as done' }));
     await waitFor(() => expect(fake.board.tasks.get(t.id)!.status).toBe('done'));
-    await waitFor(() => expect(screen.queryByText('Water plants')).toBeNull());
 
-    await userEvent.click(screen.getByRole('button', { name: 'Show done tasks' }));
     const done = await screen.findByRole('region', { name: 'Done' });
     expect(within(done).getByText('Water plants')).toBeInTheDocument();
-    expect((await fake.api.app.getSettings()).widgetShowDone).toBe(true);
+    const regions = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'));
+    expect(regions.at(-1)).toBe('Done');
+    expect(screen.queryByRole('button', { name: 'Show done tasks' })).toBeNull();
 
     await userEvent.click(within(done).getByRole('checkbox', { name: 'Mark “Water plants” as not done' }));
     await waitFor(() => expect(fake.board.tasks.get(t.id)!.status).toBe('doing'));

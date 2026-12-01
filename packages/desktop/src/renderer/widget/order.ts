@@ -17,13 +17,23 @@ export function compareForWidget(a: Task, b: Task): number {
   return a.position - b.position;
 }
 
+/** Most recently completed first, so a task you just ticked lands at the top of Done. */
+export function compareDone(a: Task, b: Task): number {
+  const ca = a.completedAt ?? '';
+  const cb = b.completedAt ?? '';
+  if (ca !== cb) return ca < cb ? 1 : -1;
+  return a.position - b.position;
+}
+
 /**
- * The widget's list: non-archived tasks of every category, grouped Doing → To do → Done
- * (Done only when `showDone`), each sorted by `compareForWidget`. Empty sections are left out.
+ * The widget's list: non-archived tasks of every category, grouped Doing → To do → Done.
+ * Done tasks always stay (until auto-archive), at the bottom, newest first; the other sections use
+ * `compareForWidget`. Empty sections are left out.
  */
-export function widgetSections(tasks: readonly Task[], showDone: boolean): WidgetSection[] {
+export function widgetSections(tasks: readonly Task[]): WidgetSection[] {
   const mine = tasks.filter((t) => !t.archivedAt);
-  return WIDGET_STATUSES.filter((s) => s !== 'done' || showDone)
-    .map((status) => ({ status, tasks: mine.filter((t) => t.status === status).sort(compareForWidget) }))
-    .filter((s) => s.tasks.length > 0);
+  return WIDGET_STATUSES.map((status) => ({
+    status,
+    tasks: mine.filter((t) => t.status === status).sort(status === 'done' ? compareDone : compareForWidget),
+  })).filter((s) => s.tasks.length > 0);
 }

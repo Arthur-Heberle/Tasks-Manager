@@ -75,8 +75,8 @@ function Widget({
   const moreRef = useRef<HTMLButtonElement>(null);
   const [title, setTitle] = useState('');
   const sections = useMemo(
-    () => widgetSections(tasks, settings.widgetShowDone),
-    [tasks, settings.widgetShowDone],
+    () => widgetSections(tasks),
+    [tasks],
   );
 
   // Quick-add always goes to the default "Tasks" category, To do.
@@ -94,15 +94,6 @@ function Widget({
       <header className="widget__head">
         <span className="widget__title">{t.widget.title}</span>
         <div className="widget__tools">
-          <button
-            className={`icon-btn icon-btn--sm${settings.widgetShowDone ? ' is-on' : ''}`}
-            aria-pressed={settings.widgetShowDone}
-            aria-label={t.widget.showDone}
-            title={t.widget.showDone}
-            onClick={() => void update({ widgetShowDone: !settings.widgetShowDone })}
-          >
-            <Icon name="check" />
-          </button>
           <button
             className={`icon-btn icon-btn--sm${showOpacity ? ' is-on' : ''}`}
             aria-expanded={showOpacity}
