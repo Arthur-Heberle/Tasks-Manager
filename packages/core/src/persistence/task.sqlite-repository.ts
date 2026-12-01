@@ -16,6 +16,7 @@ interface TaskRow {
   updated_at: string;
   completed_at: string | null;
   archived_at: string | null;
+  milestone_id: string | null;
 }
 
 export function toTask(r: TaskRow): Task {
@@ -33,6 +34,7 @@ export function toTask(r: TaskRow): Task {
     updatedAt: r.updated_at,
     completedAt: r.completed_at,
     archivedAt: r.archived_at,
+    milestoneId: r.milestone_id ?? null,
   };
 }
 
@@ -51,6 +53,7 @@ function toParams(t: Task) {
     updated_at: t.updatedAt,
     completed_at: t.completedAt,
     archived_at: t.archivedAt,
+    milestone_id: t.milestoneId,
   };
 }
 
@@ -70,14 +73,14 @@ export class SqliteTaskRepository implements TaskRepository {
       maxPos: db.prepare('SELECT MAX(position) AS m FROM tasks WHERE status = ?'),
       insert: db.prepare(`INSERT INTO tasks
         (id, title, description, status, category_id, priority, due_at, remind_at, position,
-         created_at, updated_at, completed_at, archived_at)
+         created_at, updated_at, completed_at, archived_at, milestone_id)
         VALUES (@id, @title, @description, @status, @category_id, @priority, @due_at, @remind_at,
-         @position, @created_at, @updated_at, @completed_at, @archived_at)`),
+         @position, @created_at, @updated_at, @completed_at, @archived_at, @milestone_id)`),
       update: db.prepare(`UPDATE tasks SET
         title = @title, description = @description, status = @status, category_id = @category_id,
         priority = @priority, due_at = @due_at, remind_at = @remind_at, position = @position,
         created_at = @created_at, updated_at = @updated_at, completed_at = @completed_at,
-        archived_at = @archived_at
+        archived_at = @archived_at, milestone_id = @milestone_id
         WHERE id = @id`),
       delete: db.prepare('DELETE FROM tasks WHERE id = ?'),
       reassign: db.prepare('UPDATE tasks SET category_id = ? WHERE category_id = ?'),
@@ -100,6 +103,10 @@ export class SqliteTaskRepository implements TaskRepository {
     if (filter.categoryId) {
       where.push('category_id = @categoryId');
       params.categoryId = filter.categoryId;
+    }
+    if (filter.milestoneId) {
+      where.push('milestone_id = @milestoneId');
+      params.milestoneId = filter.milestoneId;
     }
     if (filter.dueBefore) {
       where.push('due_at IS NOT NULL AND due_at < @dueBefore');

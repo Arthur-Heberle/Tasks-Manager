@@ -6,22 +6,26 @@
 import type {
   Category,
   CreateCategoryInput,
+  CreateMilestoneInput,
   CreateTaskInput,
+  Milestone,
   Note,
   NoteAuthor,
   Priority,
+  ShiftDatesInput,
   Subtask,
   SubtaskCount,
   Task,
   TaskFilter,
   TaskStatus,
   UpdateCategoryPatch,
+  UpdateMilestonePatch,
   UpdateSubtaskPatch,
   UpdateTaskPatch,
 } from '@taskboard/core';
 import { DEFAULT_HOTKEY } from './hotkey.js';
 
-export type { Category, Note, NoteAuthor, Priority, Subtask, SubtaskCount, Task, TaskStatus };
+export type { Category, Milestone, Note, NoteAuthor, Priority, Subtask, SubtaskCount, Task, TaskStatus };
 
 /** Everything a view needs in one round trip. */
 export interface Snapshot {
@@ -35,6 +39,8 @@ export interface Snapshot {
   noteCounts: Record<string, number>;
   /** Done / total subtasks per task id (tasks without subtasks are omitted). */
   subtaskCounts: Record<string, SubtaskCount>;
+  /** Every milestone, by date. */
+  milestones: Milestone[];
 }
 
 export const THEMES = ['system', 'light', 'dark'] as const;
@@ -101,6 +107,17 @@ export interface ApiMethods {
   'tasks.restore': (id: string) => Task;
   'tasks.purge': (id: string) => void;
   'tasks.list': (filter?: TaskFilter) => Task[];
+  'tasks.updateMany': (ids: string[], patch: UpdateTaskPatch) => Task[];
+  'tasks.completeMany': (ids: string[]) => Task[];
+  'tasks.deleteMany': (ids: string[]) => void;
+  'tasks.restoreMany': (ids: string[]) => Task[];
+  /** Moves due dates / milestone dates by whole days; a milestone follows a linked task that passes it. */
+  'tasks.shiftDates': (input: ShiftDatesInput, days: number) => { tasks: Task[]; milestones: Milestone[] };
+
+  'milestones.create': (input: CreateMilestoneInput) => Milestone;
+  'milestones.update': (id: string, patch: UpdateMilestonePatch) => Milestone;
+  'milestones.delete': (id: string) => void;
+  'milestones.list': () => Milestone[];
 
   'categories.create': (input: CreateCategoryInput) => Category;
   'categories.update': (id: string, patch: UpdateCategoryPatch) => Category;
@@ -149,6 +166,14 @@ export const MUTATING_METHODS: ReadonlySet<ApiMethod> = new Set<ApiMethod>([
   'tasks.delete',
   'tasks.restore',
   'tasks.purge',
+  'tasks.updateMany',
+  'tasks.completeMany',
+  'tasks.deleteMany',
+  'tasks.restoreMany',
+  'tasks.shiftDates',
+  'milestones.create',
+  'milestones.update',
+  'milestones.delete',
   'categories.create',
   'categories.update',
   'categories.delete',
@@ -168,6 +193,7 @@ export const API_METHODS: readonly ApiMethod[] = [
   'tasks.list',
   'categories.list',
   'categories.getDefault',
+  'milestones.list',
   'notes.listForTask',
   'subtasks.listForTask',
   'app.getSettings',
@@ -207,6 +233,7 @@ export interface TaskBoardApi {
   data: Group<'data'>;
   tasks: Group<'tasks'>;
   categories: Group<'categories'>;
+  milestones: Group<'milestones'>;
   notes: Group<'notes'>;
   subtasks: Group<'subtasks'>;
   app: Group<'app'>;

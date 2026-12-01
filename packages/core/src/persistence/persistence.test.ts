@@ -160,6 +160,7 @@ describe('persistence (file database)', () => {
     const t = s.tasks.create({ title: 'archived one' });
     s.notes.add(t.id, 'note', 'me');
     s.subtasks.add(t.id, 'step');
+    s.milestones.create({ title: 'M', date: '2026-02-01T00:00:00Z' });
     s.tasks.delete(t.id);
     const data = s.exportJson();
     expect(data).toMatchObject({ app: 'TaskBoard', schemaVersion: 3 });
@@ -168,6 +169,8 @@ describe('persistence (file database)', () => {
     expect(data.tasks[0]!.archivedAt).not.toBeNull();
     expect(data.notes.map((n) => n.body)).toEqual(['note']);
     expect(data.subtasks.map((x) => [x.title, x.done])).toEqual([['step', false]]);
+    expect(data.milestones.map((x) => x.title)).toEqual(['M']);
+    expect(data.tasks[0]!.milestoneId).toBeNull();
     expect(() => JSON.stringify(data)).not.toThrow();
     s.close();
   });

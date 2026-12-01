@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { CATEGORY_SEEDS, type Category } from '../domains/categories/model.js';
 import type { CategoryRepository } from '../domains/categories/repository.js';
+import type { Milestone } from '../domains/milestones/model.js';
+import type { MilestoneRepository } from '../domains/milestones/repository.js';
 import type { Note } from '../domains/notes/model.js';
 import type { NoteRepository } from '../domains/notes/repository.js';
 import type { ReminderKind } from '../domains/reminders/model.js';
@@ -17,6 +19,7 @@ export function createMemoryRepositories(options: { seed?: boolean } = {}): Repo
   const tasks = new Map<string, Task>();
   const notes = new Map<string, Note>();
   const subtasks = new Map<string, Subtask>();
+  const milestones = new Map<string, Milestone>();
   const sent = new Map<string, string>();
   const sentKey = (taskId: string, kind: ReminderKind) => `${taskId}:${kind}`;
 
@@ -39,6 +42,7 @@ export function createMemoryRepositories(options: { seed?: boolean } = {}): Repo
         .filter((t) => filter.includeArchived || !t.archivedAt)
         .filter((t) => !filter.status || t.status === filter.status)
         .filter((t) => !filter.categoryId || t.categoryId === filter.categoryId)
+        .filter((t) => !filter.milestoneId || t.milestoneId === filter.milestoneId)
         .filter((t) => !filter.dueBefore || (t.dueAt !== null && t.dueAt < filter.dueBefore))
         .filter(
           (t) =>
@@ -119,12 +123,30 @@ export function createMemoryRepositories(options: { seed?: boolean } = {}): Repo
     delete: (id) => void subtasks.delete(id),
   };
 
+  const milestoneRepo: MilestoneRepository = {
+    get: (id) => clone(milestones.get(id)),
+    list: () =>
+      [...milestones.values()]
+        .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+        .map((m) => ({ ...m })),
+    insert: (m) => void milestones.set(m.id, { ...m }),
+    update: (m) => void milestones.set(m.id, { ...m }),
+    delete(id) {
+      milestones.delete(id);
+      for (const t of tasks.values()) if (t.milestoneId === id) t.milestoneId = null;
+    },
+    reassignCategory(from, to) {
+      for (const m of milestones.values()) if (m.categoryId === from) m.categoryId = to;
+    },
+  };
+
   return {
     tasks: taskRepo,
     categories: categoryRepo,
     notes: noteRepo,
     reminders: reminderRepo,
     subtasks: subtaskRepo,
+    milestones: milestoneRepo,
   };
 }
 

@@ -26,6 +26,7 @@ const task = (over: Partial<Task>): Task => ({
   updatedAt: '',
   completedAt: null,
   archivedAt: null,
+  milestoneId: null,
   ...over,
 });
 

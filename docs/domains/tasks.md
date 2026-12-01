@@ -29,6 +29,7 @@ The core of the app. A task is one item on the Kanban board.
 | created_at, updated_at | ISO datetime | set by service |
 | completed_at | ISO datetime \| null | set when moved to `done` |
 | archived_at | ISO datetime \| null | set by `delete` (soft delete). Archived tasks are hidden by default |
+| milestone_id | string \| null | at most one [milestone](milestones.md). Unlinked when the milestone is deleted |
 
 ## Public contract (`TaskService`)
 - `create(input) → Task`
@@ -40,7 +41,11 @@ The core of the app. A task is one item on the Kanban board.
 - `delete(id) → void` (soft delete: sets `archived_at`)
 - `restore(id) → Task` (clears `archived_at`)
 - `purge(id) → void` (hard delete, also deletes its notes; only from the app's archive screen)
-- `list(filter?: { status?, categoryId?, dueBefore?, search?, includeArchived? }) → Task[]`
+- `updateMany(ids, patch)`, `completeMany(ids)`, `deleteMany(ids)`, `restoreMany(ids)`: bulk versions
+  (Roadmap multi-select). They check every id first, so one bad id changes nothing.
+- `shiftDates({ taskIds?, milestoneIds? }, days) → { tasks, milestones }`: moves due dates and milestone
+  dates by whole local days. Tasks without a due date are left alone. The reminder is not moved.
+- `list(filter?: { status?, categoryId?, milestoneId?, dueBefore?, search?, includeArchived? }) → Task[]`
   (archived tasks excluded unless `includeArchived`)
 
 Repository interface: `TaskRepository` (implemented in persistence).
@@ -59,6 +64,7 @@ Repository interface: `TaskRepository` (implemented in persistence).
 - `uncomplete` moves a done task to `doing`.
 - A task created without a priority gets `med`.
 - A new task is placed at the bottom of its column.
+- If a linked task's due date ends up after its milestone's date, the milestone moves to that date.
 - `delete` archives; archived tasks are not in `list()` by default; `restore` brings them back;
   `purge` removes the task and its notes permanently.
 

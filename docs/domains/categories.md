@@ -27,13 +27,13 @@ Personal `#22C55E` `prs`.
 - It can never be deleted, but it **can be renamed and recolored**. Code must identify it by
   `is_default`, never by its name.
 - Tasks created without a category go here.
-- When any other category is deleted, all its tasks are moved to **Tasks**.
+- When any other category is deleted, all its tasks and [milestones](milestones.md) are moved to **Tasks**.
 - The [widget](widget.md) shows the tasks of this category.
 
 ## Public contract (`CategoryService`)
 - `create({ name, color, abbreviation? }) → Category`
 - `update(id, patch: { name?, color?, abbreviation? }) → Category`
-- `delete(id) → void` (moves the category's tasks to **Tasks**, fails for the default category)
+- `delete(id) → void` (moves the category's tasks and milestones to **Tasks**, fails for the default category)
 - `getDefault() → Category`
 - `list() → Category[]`
 

@@ -12,6 +12,16 @@ export function normalizeIso(value: string, field: string): string {
   return d.toISOString();
 }
 
+/**
+ * Moves an ISO datetime by whole **local calendar days** (keeps the local time of day across DST changes).
+ * Returns it normalized to UTC.
+ */
+export function shiftIsoDays(iso: string, days: number): string {
+  const d = new Date(iso);
+  d.setDate(d.getDate() + days);
+  return d.toISOString();
+}
+
 export function normalizeOptionalIso(value: string | null | undefined, field: string): string | null {
   if (value === undefined || value === null) return null;
   return normalizeIso(value, field);

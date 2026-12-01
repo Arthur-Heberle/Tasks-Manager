@@ -1,0 +1,52 @@
+# Domain: milestones
+
+## Purpose
+Dated markers on the [roadmap](views.md) (e.g. "Exam week", "v1.0") that group tasks into phases.
+
+## Responsibilities
+- Create, list, edit and delete milestones.
+- Tasks link to at most one milestone (`tasks.milestone_id`, see [tasks](tasks.md)).
+- Keep a milestone at or after its linked tasks (see Decisions).
+
+## Out of scope
+- Moving tasks when a milestone moves (it never does).
+- Showing milestones on the Board.
+
+## Data / model
+| Field | Type | Notes |
+|---|---|---|
+| id | string (UUID) | |
+| title | string | required, non-empty |
+| description | string \| null | markdown; empty is stored as null |
+| date | ISO datetime | required. The UI saves 09:00 local time on the picked day, like task due dates |
+| category_id | string | references [categories](categories.md). Defaults to the **Tasks** category |
+| created_at, updated_at | ISO datetime | |
+
+## Public contract (`MilestoneService`)
+- `create({ title, date, description?, categoryId? }) → Milestone`
+- `get(id) → Milestone | null`
+- `list() → Milestone[]` (by date)
+- `update(id, patch) → Milestone` (does not move tasks)
+- `delete(id) → void` (unlinks its tasks; the tasks stay)
+
+Related, in `TaskService`: `create/update` with `milestoneId`, `list({ milestoneId })`, and
+`shiftDates({ taskIds, milestoneIds }, days)`.
+
+Repository interface: `MilestoneRepository`.
+
+## Depends on
+- categories
+
+## Used by
+- tasks (link + follow rule), views (roadmap, detail drawer milestone field), mcp
+
+## Acceptance criteria
+- Deleting a milestone unlinks its tasks; the tasks are not deleted or changed otherwise.
+- Deleting a category moves its milestones to the **Tasks** category.
+- Moving a milestone does not move its tasks.
+- When a linked task's due date ends up **after** its milestone (drag, drawer, MCP, linking), the
+  milestone moves to that task's due date.
+
+## Decisions
+- One milestone per task.
+- Milestones are created and edited in the Roadmap view and through MCP.

@@ -7,6 +7,7 @@ import {
   TASK_STATUSES,
   ValidationError,
   type Category,
+  type Milestone,
   type Note,
   type Services,
   type Subtask,
@@ -20,8 +21,8 @@ const DATE_HELP =
 const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
 
-/** Tool output shape (snake_case, category shown by name). */
-function taskView(task: Task, categories: Map<string, Category>) {
+/** Tool output shape (snake_case, category and milestone shown by name). */
+function taskView(task: Task, categories: Map<string, Category>, milestones: Map<string, Milestone>) {
   return {
     id: task.id,
     title: task.title,
@@ -36,6 +37,20 @@ function taskView(task: Task, categories: Map<string, Category>) {
     updated_at: task.updatedAt,
     completed_at: task.completedAt,
     archived_at: task.archivedAt,
+    milestone: task.milestoneId ? (milestones.get(task.milestoneId)?.title ?? task.milestoneId) : null,
+    milestone_id: task.milestoneId,
+  };
+}
+
+function milestoneView(m: Milestone, categories: Map<string, Category>) {
+  return {
+    id: m.id,
+    title: m.title,
+    description: m.description,
+    date: m.date,
+    category: categories.get(m.categoryId)?.name ?? m.categoryId,
+    created_at: m.createdAt,
+    updated_at: m.updatedAt,
   };
 }
 
@@ -83,7 +98,23 @@ export function createTaskBoardServer(board: Services, version = '0.1.0'): McpSe
   const server = new McpServer({ name: 'taskboard', version });
 
   const categoryMap = () => new Map(board.categories.list().map((c) => [c.id, c]));
-  const view = (task: Task) => taskView(task, categoryMap());
+  const milestoneMap = () => new Map(board.milestones.list().map((m) => [m.id, m]));
+  const view = (task: Task) => taskView(task, categoryMap(), milestoneMap());
+
+  /** Milestone inputs are an id or a title (case-insensitive, must be unique). */
+  const milestoneIdByRef = (ref: string): string => {
+    const all = board.milestones.list();
+    const byId = all.find((m) => m.id === ref);
+    if (byId) return byId.id;
+    const key = ref.trim().toLocaleLowerCase();
+    const matches = all.filter((m) => m.title.toLocaleLowerCase() === key);
+    if (matches.length === 1) return matches[0]!.id;
+    if (matches.length > 1) {
+      throw new ValidationError(`Several milestones are named "${ref}". Use the id: ${matches.map((m) => m.id).join(', ')}`);
+    }
+    const titles = all.map((m) => m.title).join(', ') || '(none)';
+    throw new ValidationError(`Unknown milestone "${ref}". Available: ${titles}`);
+  };
 
   /** Category inputs are names, matched case-insensitively. */
   const categoryIdByName = (name: string): string => {
@@ -116,21 +147,24 @@ export function createTaskBoardServer(board: Services, version = '0.1.0'): McpSe
         category: z.string().optional().describe('Category name (case-insensitive)'),
         due_before: z.string().optional().describe(`Only tasks due strictly before this time. ${DATE_HELP}`),
         search: z.string().optional().describe('Case-insensitive text in title or description'),
+        milestone: z.string().optional().describe('Milestone title (case-insensitive) or id'),
         include_archived: z.boolean().optional(),
       },
       annotations: READ,
     },
     handle((a) => {
       const map = categoryMap();
+      const milestones = milestoneMap();
       return board.tasks
         .list({
           status: a.status,
           categoryId: a.category === undefined ? undefined : categoryIdByName(a.category),
+          milestoneId: a.milestone === undefined ? undefined : milestoneIdByRef(a.milestone),
           dueBefore: a.due_before,
           search: a.search,
           includeArchived: a.include_archived,
         })
-        .map((t) => taskView(t, map));
+        .map((t) => taskView(t, map, milestones));
     }),
   );
 
@@ -181,6 +215,7 @@ export function createTaskBoardServer(board: Services, version = '0.1.0'): McpSe
         priority: priority.optional(),
         due_at: z.string().optional().describe(DATE_HELP),
         remind_at: z.string().optional().describe(DATE_HELP),
+        milestone: z.string().optional().describe('Milestone title (case-insensitive) or id'),
       },
       annotations: WRITE,
     },
@@ -193,6 +228,7 @@ export function createTaskBoardServer(board: Services, version = '0.1.0'): McpSe
           priority: a.priority,
           dueAt: a.due_at,
           remindAt: a.remind_at,
+          milestoneId: a.milestone === undefined ? undefined : milestoneIdByRef(a.milestone),
         }),
       ),
     ),
@@ -203,7 +239,7 @@ export function createTaskBoardServer(board: Services, version = '0.1.0'): McpSe
     {
       title: 'Update task',
       description:
-        'Edit a task. Only the given fields change. Pass null to clear description, due_at or remind_at. Use move_task / complete_task to change status.',
+        'Edit a task. Only the given fields change. Pass null to clear description, due_at, remind_at or milestone. A task belongs to at most one milestone; if its due date ends up after its milestone, the milestone moves to that date. Use move_task / complete_task to change status.',
       inputSchema: {
         id,
         title: z.string().min(1).optional(),
@@ -212,12 +248,14 @@ export function createTaskBoardServer(board: Services, version = '0.1.0'): McpSe
         priority: priority.optional(),
         due_at: z.string().nullable().optional().describe(`${DATE_HELP} null clears it.`),
         remind_at: z.string().nullable().optional().describe(`${DATE_HELP} null clears it.`),
+        milestone: z.string().nullable().optional().describe('Milestone title (case-insensitive) or id; null unlinks'),
       },
       annotations: { ...WRITE, idempotentHint: true },
     },
     handle((a) =>
       view(
         board.tasks.update(a.id, {
+          milestoneId: a.milestone === undefined ? undefined : a.milestone === null ? null : milestoneIdByRef(a.milestone),
           title: a.title,
           description: a.description,
           categoryId: a.category === undefined ? undefined : categoryIdByName(a.category),
@@ -309,6 +347,98 @@ export function createTaskBoardServer(board: Services, version = '0.1.0'): McpSe
     handle((a) => {
       board.subtasks.delete(a.subtask_id);
       return { ok: true, subtask_id: a.subtask_id, deleted: true };
+    }),
+  );
+
+  const milestoneId = z.string().min(1).describe('Milestone id or title (case-insensitive)');
+
+  server.registerTool(
+    'list_milestones',
+    {
+      title: 'List milestones',
+      description: 'List roadmap milestones by date, with the titles of their linked tasks.',
+      inputSchema: { category: z.string().optional().describe('Category name (case-insensitive)') },
+      annotations: READ,
+    },
+    handle((a) => {
+      const categories = categoryMap();
+      const categoryId = a.category === undefined ? undefined : categoryIdByName(a.category);
+      return board.milestones
+        .list()
+        .filter((m) => !categoryId || m.categoryId === categoryId)
+        .map((m) => ({
+          ...milestoneView(m, categories),
+          tasks: board.tasks.list({ milestoneId: m.id }).map((t) => ({ id: t.id, title: t.title, due_at: t.dueAt })),
+        }));
+    }),
+  );
+
+  server.registerTool(
+    'create_milestone',
+    {
+      title: 'Create milestone',
+      description: 'Create a roadmap milestone. Without a category it goes to the default category.',
+      inputSchema: {
+        title: z.string().min(1),
+        date: z.string().describe(DATE_HELP),
+        description: z.string().optional().describe('Markdown'),
+        category: z.string().optional().describe('Category name (case-insensitive)'),
+      },
+      annotations: WRITE,
+    },
+    handle((a) =>
+      milestoneView(
+        board.milestones.create({
+          title: a.title,
+          date: a.date,
+          description: a.description,
+          categoryId: a.category === undefined ? undefined : categoryIdByName(a.category),
+        }),
+        categoryMap(),
+      ),
+    ),
+  );
+
+  server.registerTool(
+    'update_milestone',
+    {
+      title: 'Update milestone',
+      description:
+        'Edit a milestone. Only the given fields change. Moving a milestone does not move its tasks. Pass null to clear the description.',
+      inputSchema: {
+        milestone: milestoneId,
+        title: z.string().min(1).optional(),
+        date: z.string().optional().describe(DATE_HELP),
+        description: z.string().nullable().optional().describe('Markdown, or null to clear'),
+        category: z.string().optional().describe('Category name (case-insensitive)'),
+      },
+      annotations: { ...WRITE, idempotentHint: true },
+    },
+    handle((a) =>
+      milestoneView(
+        board.milestones.update(milestoneIdByRef(a.milestone), {
+          title: a.title,
+          date: a.date,
+          description: a.description,
+          categoryId: a.category === undefined ? undefined : categoryIdByName(a.category),
+        }),
+        categoryMap(),
+      ),
+    ),
+  );
+
+  server.registerTool(
+    'delete_milestone',
+    {
+      title: 'Delete milestone',
+      description: 'Permanently delete a milestone. Its tasks stay; they are just unlinked from it.',
+      inputSchema: { milestone: milestoneId },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    handle((a) => {
+      const id = milestoneIdByRef(a.milestone);
+      board.milestones.delete(id);
+      return { ok: true, id, deleted: true };
     }),
   );
 

@@ -1,5 +1,7 @@
 import { CategoryService } from './domains/categories/service.js';
 import type { CategoryRepository } from './domains/categories/repository.js';
+import { MilestoneService } from './domains/milestones/service.js';
+import type { MilestoneRepository } from './domains/milestones/repository.js';
 import { NoteService } from './domains/notes/service.js';
 import type { NoteRepository } from './domains/notes/repository.js';
 import { ReminderService } from './domains/reminders/service.js';
@@ -16,6 +18,7 @@ export interface Repositories {
   notes: NoteRepository;
   reminders: ReminderRepository;
   subtasks: SubtaskRepository;
+  milestones: MilestoneRepository;
 }
 
 export interface Services {
@@ -24,15 +27,17 @@ export interface Services {
   notes: NoteService;
   reminders: ReminderService;
   subtasks: SubtaskService;
+  milestones: MilestoneService;
 }
 
 export function buildServices(repos: Repositories, rt: Runtime): Services {
-  const tasks = new TaskService(repos.tasks, repos.categories, rt);
+  const tasks = new TaskService(repos.tasks, repos.categories, repos.milestones, rt);
   return {
     tasks,
-    categories: new CategoryService(repos.categories, repos.tasks, rt),
+    categories: new CategoryService(repos.categories, repos.tasks, repos.milestones, rt),
     notes: new NoteService(repos.notes, repos.tasks, rt),
     reminders: new ReminderService(repos.reminders, repos.tasks, rt),
     subtasks: new SubtaskService(repos.subtasks, repos.tasks, tasks, rt),
+    milestones: new MilestoneService(repos.milestones, repos.categories, rt),
   };
 }

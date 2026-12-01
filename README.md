@@ -39,7 +39,8 @@ the write tools, so changes still need your approval.
 { "permissions": { "allow": [
   "mcp__taskboard__list_tasks",
   "mcp__taskboard__get_task",
-  "mcp__taskboard__list_categories"
+  "mcp__taskboard__list_categories",
+  "mcp__taskboard__list_milestones"
 ] } }
 ```
 

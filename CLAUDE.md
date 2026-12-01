@@ -34,8 +34,10 @@ while the desktop app is closed.
 - **Due-date reminders** as Windows notifications. These fire only while the app is running.
 - **Widget**: a small window with all your tasks (every category; quick-add goes to **Tasks**), shown either on the
   desktop (behind your windows, like part of the wallpaper; default) or always on top.
+- **Milestones**: dated markers (title, date, category, markdown description) that tasks link to (one per task).
+  A milestone moves later when a linked task's due date passes it; moving a milestone never moves its tasks.
 - **Claude Code integration**: an MCP server that lets Claude list, create, update, move,
-  complete, annotate and delete tasks. Reading is free. Every change needs the user's approval.
+  complete, annotate and delete tasks, and manage subtasks and milestones. Reading is free. Every change needs the user's approval.
 
 ## Stack
 

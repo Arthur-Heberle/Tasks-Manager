@@ -29,24 +29,28 @@ describe('taskboard MCP server', () => {
     return { isError: res.isError === true, text, json: res.isError ? undefined : JSON.parse(text) };
   }
 
-  it('exposes the 12 tools with the right annotations', async () => {
+  it('exposes the 16 tools with the right annotations', async () => {
     const { tools } = await client.listTools();
     const byName = Object.fromEntries(tools.map((t) => [t.name, t.annotations]));
     expect(Object.keys(byName).sort()).toEqual([
       'add_note',
       'add_subtask',
       'complete_task',
+      'create_milestone',
       'create_task',
+      'delete_milestone',
       'delete_subtask',
       'delete_task',
       'get_task',
       'list_categories',
+      'list_milestones',
       'list_tasks',
       'move_task',
+      'update_milestone',
       'update_subtask',
       'update_task',
     ]);
-    for (const read of ['list_tasks', 'get_task', 'list_categories']) {
+    for (const read of ['list_tasks', 'get_task', 'list_categories', 'list_milestones']) {
       expect(byName[read]?.readOnlyHint).toBe(true);
     }
     for (const write of [
@@ -59,6 +63,9 @@ describe('taskboard MCP server', () => {
       'add_subtask',
       'update_subtask',
       'delete_subtask',
+      'create_milestone',
+      'update_milestone',
+      'delete_milestone',
     ]) {
       expect(byName[write]?.readOnlyHint).toBe(false);
     }
@@ -128,6 +135,26 @@ describe('taskboard MCP server', () => {
     const got = (await call('get_task', { id: t.id })).json;
     expect(got.subtasks.map((s: { title: string }) => s.title)).toEqual(['step B']);
     expect((await call('update_subtask', { subtask_id: 'nope' })).text).toMatch(/Subtask not found: nope/);
+  });
+
+  it('milestones: create, link tasks by title, follow rule, list, update, delete unlinks', async () => {
+    const m = (await call('create_milestone', { title: 'Exam week', date: '2026-02-10T09:00:00Z', category: 'study' })).json;
+    expect(m).toMatchObject({ title: 'Exam week', category: 'Study', date: '2026-02-10T09:00:00.000Z' });
+
+    const t = (await call('create_task', { title: 'Revise', due_at: '2026-02-05T09:00:00Z', milestone: 'exam WEEK' })).json;
+    expect(t).toMatchObject({ milestone: 'Exam week', milestone_id: m.id });
+
+    await call('update_task', { id: t.id, due_at: '2026-02-12T09:00:00Z' });
+    const listed = (await call('list_milestones')).json;
+    expect(listed[0]).toMatchObject({ date: '2026-02-12T09:00:00.000Z', tasks: [{ id: t.id, title: 'Revise' }] });
+    expect((await call('list_tasks', { milestone: m.id })).json).toHaveLength(1);
+    expect((await call('list_milestones', { category: 'Work' })).json).toEqual([]);
+
+    expect((await call('update_milestone', { milestone: m.id, title: 'Finals' })).json).toMatchObject({ title: 'Finals' });
+    expect((await call('update_task', { id: t.id, milestone: 'nope' })).text).toMatch(/Unknown milestone "nope". Available: Finals/);
+
+    expect((await call('delete_milestone', { milestone: 'finals' })).json).toEqual({ ok: true, id: m.id, deleted: true });
+    expect((await call('get_task', { id: t.id })).json).toMatchObject({ milestone: null, milestone_id: null });
   });
 
   it('delete_task archives; include_archived shows it again', async () => {

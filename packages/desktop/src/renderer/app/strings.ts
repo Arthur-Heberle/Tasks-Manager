@@ -49,6 +49,8 @@ export const t = {
     priority: 'Priority',
     due: 'Due date',
     reminder: 'Reminder',
+    milestone: 'Milestone',
+    noMilestone: 'None',
     clear: 'Clear',
     description: 'Description',
     noDescription: 'No description. Select Edit to add one.',

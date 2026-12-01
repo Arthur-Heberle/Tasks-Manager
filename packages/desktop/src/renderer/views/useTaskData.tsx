@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type {
   Category,
+  Milestone,
   Note,
   NoteAuthor,
   Snapshot,
@@ -24,6 +25,17 @@ export interface TaskActions {
   deleteTask(id: string): Promise<boolean>;
   restoreTask(id: string): Promise<Task | undefined>;
   purgeTask(id: string): Promise<boolean>;
+  updateTasks(...a: Args<Api['tasks']['updateMany']>): Promise<Task[] | undefined>;
+  completeTasks(ids: string[]): Promise<Task[] | undefined>;
+  /** Soft delete (archive) of several tasks. */
+  deleteTasks(ids: string[]): Promise<boolean>;
+  restoreTasks(ids: string[]): Promise<Task[] | undefined>;
+  /** Moves due dates / milestone dates by whole days. */
+  shiftDates(...a: Args<Api['tasks']['shiftDates']>): Promise<boolean>;
+
+  createMilestone(...a: Args<Api['milestones']['create']>): Promise<Milestone | undefined>;
+  updateMilestone(...a: Args<Api['milestones']['update']>): Promise<Milestone | undefined>;
+  deleteMilestone(id: string): Promise<boolean>;
 
   createCategory(...a: Args<Api['categories']['create']>): Promise<Category | undefined>;
   updateCategory(...a: Args<Api['categories']['update']>): Promise<Category | undefined>;
@@ -55,7 +67,7 @@ export interface TaskData extends Snapshot {
   actions: TaskActions;
 }
 
-const EMPTY: Snapshot = { tasks: [], archived: [], categories: [], noteCounts: {}, subtaskCounts: {} };
+const EMPTY: Snapshot = { tasks: [], archived: [], categories: [], noteCounts: {}, subtaskCounts: {}, milestones: [] };
 
 const TaskDataContext = createContext<TaskData | null>(null);
 
@@ -149,6 +161,15 @@ export function TaskDataProvider({ api, onError, children }: TaskDataProviderPro
       deleteTask: (id) => ok(() => api.tasks.delete(id)),
       restoreTask: (id) => run(() => api.tasks.restore(id)),
       purgeTask: (id) => ok(() => api.tasks.purge(id)),
+      updateTasks: (ids, patch) => run(() => api.tasks.updateMany(ids, patch)),
+      completeTasks: (ids) => run(() => api.tasks.completeMany(ids)),
+      deleteTasks: (ids) => ok(() => api.tasks.deleteMany(ids)),
+      restoreTasks: (ids) => run(() => api.tasks.restoreMany(ids)),
+      shiftDates: (input, days) => ok(() => api.tasks.shiftDates(input, days)),
+
+      createMilestone: (input) => run(() => api.milestones.create(input)),
+      updateMilestone: (id, patch) => run(() => api.milestones.update(id, patch)),
+      deleteMilestone: (id) => ok(() => api.milestones.delete(id)),
 
       createCategory: (input) => run(() => api.categories.create(input)),
       updateCategory: (id, patch) => run(() => api.categories.update(id, patch)),

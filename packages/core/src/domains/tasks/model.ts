@@ -24,6 +24,8 @@ export interface Task {
   completedAt: string | null;
   /** Set by soft delete. Archived tasks are hidden from `list()` by default. */
   archivedAt: string | null;
+  /** The milestone this task belongs to (at most one). */
+  milestoneId: string | null;
 }
 
 export interface CreateTaskInput {
@@ -35,6 +37,7 @@ export interface CreateTaskInput {
   priority?: Priority;
   dueAt?: string | null;
   remindAt?: string | null;
+  milestoneId?: string | null;
 }
 
 /** Editable fields. Status and position change through `move` / `complete` / `uncomplete`. */
@@ -45,6 +48,14 @@ export interface UpdateTaskPatch {
   priority?: Priority;
   dueAt?: string | null;
   remindAt?: string | null;
+  /** null unlinks the task from its milestone. */
+  milestoneId?: string | null;
+}
+
+/** What `shiftDates` moves: task due dates and milestone dates. */
+export interface ShiftDatesInput {
+  taskIds?: string[];
+  milestoneIds?: string[];
 }
 
 export interface TaskFilter {
@@ -54,5 +65,6 @@ export interface TaskFilter {
   dueBefore?: string;
   /** Case-insensitive match on title or description. */
   search?: string;
+  milestoneId?: string;
   includeArchived?: boolean;
 }

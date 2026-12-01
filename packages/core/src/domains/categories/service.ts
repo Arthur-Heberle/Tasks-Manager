@@ -1,5 +1,6 @@
 import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors.js';
 import type { Runtime } from '../../shared/runtime.js';
+import type { MilestoneRepository } from '../milestones/repository.js';
 import type { TaskRepository } from '../tasks/repository.js';
 import {
   ABBREVIATION_MAX_LENGTH,
@@ -16,6 +17,7 @@ export class CategoryService {
   constructor(
     private readonly categories: CategoryRepository,
     private readonly tasks: TaskRepository,
+    private readonly milestones: MilestoneRepository,
     private readonly rt: Runtime,
   ) {}
 
@@ -50,14 +52,16 @@ export class CategoryService {
     });
   }
 
-  /** Moves the category's tasks to the default category, then deletes it. Fails for the default. */
+  /** Moves the category's tasks and milestones to the default category, then deletes it. Fails for the default. */
   delete(id: string): void {
     this.rt.tx.run(() => {
       const category = this.require(id);
       if (category.isDefault) {
         throw new ValidationError('The default category cannot be deleted');
       }
-      this.tasks.reassignCategory(id, this.getDefault().id);
+      const fallback = this.getDefault().id;
+      this.tasks.reassignCategory(id, fallback);
+      this.milestones.reassignCategory(id, fallback);
       this.categories.delete(id);
     });
   }

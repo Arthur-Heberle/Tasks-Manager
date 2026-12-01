@@ -8,6 +8,7 @@ import {
   dateInputFromIso,
   dateTimeInputFromIso,
   dueFromDateInput,
+  formatDay,
   formatStamp,
   isoFromDateTimeInput,
 } from './dates.js';
@@ -35,7 +36,7 @@ export function DetailDrawer() {
 }
 
 function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
-  const { categories, actions } = useTaskData();
+  const { categories, milestones, actions } = useTaskData();
   const showToast = useToast();
   const [title, setTitle] = useState(task.title);
   const [editingDescription, setEditingDescription] = useState(false);
@@ -176,6 +177,26 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
                 {t.drawer.clear}
               </button>
             )}
+          </dd>
+
+          <dt>
+            <label htmlFor="drawer-milestone">{t.drawer.milestone}</label>
+          </dt>
+          <dd>
+            <select
+              id="drawer-milestone"
+              className="input"
+              value={task.milestoneId ?? ''}
+              disabled={isArchived}
+              onChange={(e) => void actions.updateTask(task.id, { milestoneId: e.target.value || null })}
+            >
+              <option value="">{t.drawer.noMilestone}</option>
+              {milestones.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.title} · {formatDay(m.date)}
+                </option>
+              ))}
+            </select>
           </dd>
 
           <dt>

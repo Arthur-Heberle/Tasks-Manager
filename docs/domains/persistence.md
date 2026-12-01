@@ -27,7 +27,7 @@ At most one category has `is_default = 1` (the permanent **Tasks** category, see
 - `createRepositories(db) → { tasks, categories, notes, reminders }`
 - `getDataVersion(db) → number`
 - `backupIfNeeded(db, backupDir, keep = 7) → string | null` (path of the new backup, if made)
-- `exportJson(db) → object` (all categories, tasks incl. archived, notes, subtasks)
+- `exportJson(db) → object` (all categories, tasks incl. archived, notes, subtasks, milestones)
 
 ## Depends on
 - domain repository interfaces

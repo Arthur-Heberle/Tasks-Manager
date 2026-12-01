@@ -24,9 +24,15 @@ user's Claude subscription through Claude Code, so no API key is needed.
 | `update_subtask` | `subtask_id`, `title?`, `note?` (null clears), `done?` | subtask (ticking the last one completes the task; unticking on a done task moves it to doing) |
 | `delete_subtask` | `subtask_id` | ok (permanent) |
 | `list_categories` | – | categories (`id`, `name`, `color`, `abbreviation`, `is_default`) |
+| `list_milestones` | `category?` | milestones by date, each with its linked tasks |
+| `create_milestone` | `title`, `date`, `description?`, `category?` | milestone |
+| `update_milestone` | `milestone`, `title?`, `date?`, `description?`, `category?` | milestone (its tasks don't move) |
+| `delete_milestone` | `milestone` | ok (its tasks stay, unlinked) |
 | `delete_task` | `id` | ok (archives the task; restore and hard delete are only in the app) |
 
-`category` inputs accept a category name (case-insensitive).
+`category` inputs accept a category name (case-insensitive). `milestone` inputs accept a milestone id or title
+(case-insensitive). `list_tasks`, `create_task` and `update_task` take `milestone?` (`null` unlinks in `update_task`).
+Tasks show `milestone` (title) and `milestone_id`.
 
 ## Permissions (required)
 Claude may add, edit, manage, complete and delete tasks, but **only with the user's
@@ -34,8 +40,8 @@ permission**. Reading is free.
 
 | Tool | Permission |
 |---|---|
-| `list_tasks`, `get_task`, `list_categories` | free: may be allowlisted |
-| `create_task`, `update_task`, `move_task`, `complete_task`, `add_note`, `delete_task`, `add_subtask`, `update_subtask`, `delete_subtask` | **always ask the user** |
+| `list_tasks`, `get_task`, `list_categories`, `list_milestones` | free: may be allowlisted |
+| `create_task`, `update_task`, `move_task`, `complete_task`, `add_note`, `delete_task`, `add_subtask`, `update_subtask`, `delete_subtask`, `create_milestone`, `update_milestone`, `delete_milestone` | **always ask the user** |
 
 How it is enforced:
 - Claude Code asks before every MCP tool call that is not allowlisted. Only the read tools
@@ -44,11 +50,12 @@ How it is enforced:
   { "permissions": { "allow": [
     "mcp__taskboard__list_tasks",
     "mcp__taskboard__get_task",
-    "mcp__taskboard__list_categories"
+    "mcp__taskboard__list_categories",
+    "mcp__taskboard__list_milestones"
   ] } }
   ```
 - Write tools must **never** be added to `permissions.allow`, so each call shows an approval prompt.
-- Tool annotations: read tools `readOnlyHint: true`. `delete_task` and `delete_subtask` `destructiveHint: true`.
+- Tool annotations: read tools `readOnlyHint: true`. `delete_task`, `delete_subtask` and `delete_milestone` `destructiveHint: true`.
 
 ## Registration (once, user scope)
 

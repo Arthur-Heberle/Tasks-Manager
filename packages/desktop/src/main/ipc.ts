@@ -50,6 +50,7 @@ export function snapshot(board: TaskBoard): Snapshot {
     categories: board.categories.list(),
     noteCounts,
     subtaskCounts: board.subtasks.countsByTask(),
+    milestones: board.milestones.list(),
   };
 }
 
@@ -74,6 +75,16 @@ export function createHandlers(deps: IpcDeps): Handlers {
     'tasks.restore': (id) => board.tasks.restore(id),
     'tasks.purge': (id) => board.tasks.purge(id),
     'tasks.list': (filter) => board.tasks.list(filter),
+    'tasks.updateMany': (ids, patch) => board.tasks.updateMany(ids, patch),
+    'tasks.completeMany': (ids) => board.tasks.completeMany(ids),
+    'tasks.deleteMany': (ids) => board.tasks.deleteMany(ids),
+    'tasks.restoreMany': (ids) => board.tasks.restoreMany(ids),
+    'tasks.shiftDates': (input, days) => board.tasks.shiftDates(input, days),
+
+    'milestones.create': (input) => board.milestones.create(input),
+    'milestones.update': (id, patch) => board.milestones.update(id, patch),
+    'milestones.delete': (id) => board.milestones.delete(id),
+    'milestones.list': () => board.milestones.list(),
 
     'categories.create': (input) => board.categories.create(input),
     'categories.update': (id, patch) => board.categories.update(id, patch),

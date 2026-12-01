@@ -139,6 +139,10 @@ describe('ipc', () => {
       expect(MUTATING_METHODS.has(m)).toBe(true);
     }
     expect(MUTATING_METHODS.has('subtasks.listForTask')).toBe(false);
+    for (const m of ['tasks.updateMany', 'tasks.completeMany', 'tasks.deleteMany', 'tasks.restoreMany', 'tasks.shiftDates', 'milestones.create', 'milestones.update', 'milestones.delete'] as const) {
+      expect(MUTATING_METHODS.has(m)).toBe(true);
+    }
+    expect(MUTATING_METHODS.has('milestones.list')).toBe(false);
   });
 
   it('snapshot splits archived tasks and counts notes', async () => {
@@ -153,6 +157,7 @@ describe('ipc', () => {
     expect(snap.archived.map((t) => t.title)).toEqual(['b']);
     expect(snap.noteCounts).toEqual({ [a.id]: 2 });
     expect(snap.subtaskCounts).toEqual({});
+    expect(snap.milestones).toEqual([]);
     expect(snap.categories[0]).toMatchObject({ isDefault: true, abbreviation: 'tsk' });
   });
 

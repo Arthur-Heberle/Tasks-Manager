@@ -331,6 +331,130 @@ export function serviceSuite(label: string, make: (now: () => Date) => Services)
       });
     });
 
+    describe('milestones', () => {
+      it('creates (default category), lists by date, edits and deletes', () => {
+        const later = s.milestones.create({ title: 'v1.0', date: '2026-03-01T12:00:00Z' });
+        const study = s.categories.findByName('Study')!;
+        const sooner = s.milestones.create({
+          title: ' Exam week ',
+          date: '2026-02-01T12:00:00Z',
+          categoryId: study.id,
+          description: 'all exams',
+        });
+        expect(later.categoryId).toBe(s.categories.getDefault().id);
+        expect(sooner).toMatchObject({ title: 'Exam week', description: 'all exams', categoryId: study.id });
+        expect(s.milestones.list().map((m) => m.title)).toEqual(['Exam week', 'v1.0']);
+
+        const edited = s.milestones.update(later.id, { title: 'v1', description: '  ', date: '2026-01-15T12:00:00Z' });
+        expect(edited).toMatchObject({ title: 'v1', description: null, date: '2026-01-15T12:00:00.000Z' });
+        expect(s.milestones.list().map((m) => m.title)).toEqual(['v1', 'Exam week']);
+
+        s.milestones.delete(later.id);
+        expect(s.milestones.get(later.id)).toBeNull();
+        expect(() => s.milestones.delete(later.id)).toThrow(/not found/);
+      });
+
+      it('validates title, date and category', () => {
+        expect(() => s.milestones.create({ title: ' ', date: '2026-01-01T00:00:00Z' })).toThrow(/title is required/);
+        expect(() => s.milestones.create({ title: 'x', date: 'soon' })).toThrow(/ISO datetime/);
+        expect(() => s.milestones.create({ title: 'x', date: '2026-01-01T00:00:00Z', categoryId: 'nope' })).toThrow(
+          /Category not found/,
+        );
+      });
+
+      it('links a task (one milestone per task), unlinks with null, rejects unknown milestones', () => {
+        const m = s.milestones.create({ title: 'M', date: '2026-02-01T00:00:00Z' });
+        const t = s.tasks.create({ title: 'x', milestoneId: m.id });
+        expect(t.milestoneId).toBe(m.id);
+        expect(s.tasks.list({ milestoneId: m.id }).map((x) => x.id)).toEqual([t.id]);
+        expect(s.tasks.update(t.id, { milestoneId: null }).milestoneId).toBeNull();
+        expect(() => s.tasks.update(t.id, { milestoneId: 'nope' })).toThrow(/Milestone not found/);
+        expect(s.tasks.create({ title: 'y' }).milestoneId).toBeNull();
+      });
+
+      it('deleting a milestone unlinks its tasks, which stay', () => {
+        const m = s.milestones.create({ title: 'M', date: '2026-02-01T00:00:00Z' });
+        const t = s.tasks.create({ title: 'x', milestoneId: m.id });
+        s.milestones.delete(m.id);
+        expect(s.tasks.get(t.id)).toMatchObject({ title: 'x', milestoneId: null });
+      });
+
+      it('deleting a category moves its milestones to the default category', () => {
+        const study = s.categories.findByName('Study')!;
+        const m = s.milestones.create({ title: 'M', date: '2026-02-01T00:00:00Z', categoryId: study.id });
+        s.categories.delete(study.id);
+        expect(s.milestones.get(m.id)!.categoryId).toBe(s.categories.getDefault().id);
+      });
+
+      it('the milestone follows a linked task whose due date passes it (create, update, link)', () => {
+        const m = s.milestones.create({ title: 'M', date: '2026-02-10T00:00:00Z' });
+        s.tasks.create({ title: 'before', dueAt: '2026-02-05T00:00:00Z', milestoneId: m.id });
+        expect(s.milestones.get(m.id)!.date).toBe('2026-02-10T00:00:00.000Z');
+
+        const t = s.tasks.create({ title: 'after', dueAt: '2026-02-12T00:00:00Z', milestoneId: m.id });
+        expect(s.milestones.get(m.id)!.date).toBe('2026-02-12T00:00:00.000Z');
+
+        s.tasks.update(t.id, { dueAt: '2026-02-20T00:00:00Z' });
+        expect(s.milestones.get(m.id)!.date).toBe('2026-02-20T00:00:00.000Z');
+
+        // Moving the task earlier, or the milestone itself, never drags the other along.
+        s.tasks.update(t.id, { dueAt: '2026-02-01T00:00:00Z' });
+        expect(s.milestones.get(m.id)!.date).toBe('2026-02-20T00:00:00.000Z');
+        s.milestones.update(m.id, { date: '2026-01-01T00:00:00Z' });
+        expect(s.tasks.get(t.id)!.dueAt).toBe('2026-02-01T00:00:00.000Z');
+
+        const other = s.milestones.create({ title: 'N', date: '2026-01-01T00:00:00Z' });
+        const late = s.tasks.create({ title: 'late', dueAt: '2026-03-01T00:00:00Z' });
+        s.tasks.update(late.id, { milestoneId: other.id });
+        expect(s.milestones.get(other.id)!.date).toBe('2026-03-01T00:00:00.000Z');
+      });
+    });
+
+    describe('bulk task actions', () => {
+      it('updateMany, completeMany, deleteMany and restoreMany act on every id, all or nothing', () => {
+        const a = s.tasks.create({ title: 'a' });
+        const b = s.tasks.create({ title: 'b' });
+        const work = s.categories.findByName('Work')!;
+        s.tasks.updateMany([a.id, b.id], { priority: 'high', categoryId: work.id });
+        expect(s.tasks.list().map((t) => [t.priority, t.categoryId])).toEqual([
+          ['high', work.id],
+          ['high', work.id],
+        ]);
+
+        expect(() => s.tasks.updateMany([a.id, 'missing'], { priority: 'low' })).toThrow(/not found/);
+        expect(s.tasks.get(a.id)!.priority).toBe('high');
+        expect(() => s.tasks.updateMany([], { priority: 'low' })).toThrow(/not be empty/);
+
+        s.tasks.completeMany([a.id, b.id]);
+        expect(s.tasks.list().map((t) => t.status)).toEqual(['done', 'done']);
+
+        s.tasks.deleteMany([a.id, b.id]);
+        expect(s.tasks.list()).toEqual([]);
+        s.tasks.restoreMany([a.id, b.id]);
+        expect(s.tasks.list()).toHaveLength(2);
+      });
+
+      it('shiftDates moves due dates and milestone dates by whole days; undated tasks stay', () => {
+        const m = s.milestones.create({ title: 'M', date: '2026-02-10T12:00:00Z' });
+        const a = s.tasks.create({ title: 'a', dueAt: '2026-02-01T12:00:00Z' });
+        const undated = s.tasks.create({ title: 'u' });
+        const result = s.tasks.shiftDates({ taskIds: [a.id, undated.id], milestoneIds: [m.id] }, 3);
+        expect(result.tasks.map((t) => t.dueAt)).toEqual(['2026-02-04T12:00:00.000Z', null]);
+        expect(result.milestones.map((x) => x.date)).toEqual(['2026-02-13T12:00:00.000Z']);
+        s.tasks.shiftDates({ taskIds: [a.id] }, -4);
+        expect(s.tasks.get(a.id)!.dueAt).toBe('2026-01-31T12:00:00.000Z');
+        expect(() => s.tasks.shiftDates({ taskIds: [a.id] }, 1.5)).toThrow(/integer/);
+        expect(() => s.tasks.shiftDates({ milestoneIds: ['nope'] }, 1)).toThrow(/Milestone not found/);
+      });
+
+      it('shiftDates: a task dragged past its milestone pulls the milestone along', () => {
+        const m = s.milestones.create({ title: 'M', date: '2026-02-10T00:00:00Z' });
+        const t = s.tasks.create({ title: 't', dueAt: '2026-02-08T00:00:00Z', milestoneId: m.id });
+        s.tasks.shiftDates({ taskIds: [t.id] }, 5);
+        expect(s.milestones.get(m.id)!.date).toBe('2026-02-13T00:00:00.000Z');
+      });
+    });
+
     describe('reminders', () => {
       it('fires remind and due once each, oldest first, including missed ones', () => {
         const t = s.tasks.create({
@@ -392,6 +516,7 @@ export function pureReminderSuite(): void {
       updatedAt: '2026-01-01T00:00:00.000Z',
       completedAt: null,
       archivedAt: null,
+      milestoneId: null,
     };
 
     it('is due exactly at the time, not before', () => {
