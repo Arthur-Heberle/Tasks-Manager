@@ -1,0 +1,27 @@
+import type { Repositories } from '../services.js';
+import { SqliteCategoryRepository } from './category.sqlite-repository.js';
+import type { Db } from './db.js';
+import { SqliteNoteRepository } from './note.sqlite-repository.js';
+import { SqliteReminderRepository } from './reminder.sqlite-repository.js';
+import { SqliteTaskRepository } from './task.sqlite-repository.js';
+
+export function createRepositories(db: Db): Repositories {
+  return {
+    tasks: new SqliteTaskRepository(db),
+    categories: new SqliteCategoryRepository(db),
+    notes: new SqliteNoteRepository(db),
+    reminders: new SqliteReminderRepository(db),
+  };
+}
+
+export { backupIfNeeded } from './backup.js';
+export {
+  IN_MEMORY,
+  defaultDataDir,
+  defaultDbPath,
+  getDataVersion,
+  openDatabase,
+  sqliteTransactor,
+  type Db,
+} from './db.js';
+export { exportJson, type JsonExport } from './export.js';

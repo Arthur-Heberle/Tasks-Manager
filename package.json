@@ -9,7 +9,7 @@
   "scripts": {
     "build": "npm run build -w @taskboard/core && npm run build -w @taskboard/mcp",
     "typecheck": "tsc -p tsconfig.json && tsc -p packages/mcp --noEmit",
-    "test": "vitest run"
+    "test": "npm run build -w @taskboard/core && vitest run"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
