@@ -86,6 +86,20 @@ in main on startup, then every hour, and whenever settings change. It only runs 
   `<db folder>\electron-data`, and in dev it's `%APPDATA%\TaskBoard-dev`. Test runs therefore never share the
   installed app's Chromium data or its single-instance lock.
 
+## In-app updates
+- `main/updater.ts` wraps `electron-updater` (GitHub Releases of `Arthur-Heberle/Tasks-Manager`, see `publish`
+  in `electron-builder.yml`). Enabled only in the installed app without `TASKBOARD_DB`.
+- Checks 10 s after start and every 6 h. A newer version downloads in the background (`autoDownload`).
+  It is **never installed without asking** (`autoInstallOnAppQuit: false`): when ready, a notification
+  ("click to restart"), a tray item "Restart to update to x.y.z" and **Settings → Updates** offer the restart.
+  Offline or failed checks are only logged.
+- IPC: `app.getUpdateStatus`, `app.checkForUpdates`, `app.installUpdate` (`UpdateStatus` in `shared/api.ts`).
+- Installing runs the NSIS installer silently over the app, so `%APPDATA%\TaskBoard` (tasks) is kept; the
+  uninstaller is not run. Then the app restarts.
+- Releasing: bump `packages/desktop/package.json` `version`, commit + push, `npm run release`
+  (`scripts/release.mjs`: checks a clean, pushed tree and `gh auth`, runs `dist:desktop`, uploads the installer,
+  its `.blockmap` and `latest.yml` to release `v<version>`).
+
 ## Desktop attach (widget on-desktop mode, session 4)
 - Module `packages/desktop/src/main/desktop-attach.ts`, using `koffi` 3.3.8 (FFI with prebuilt binaries, so there's
   no native build step) to call Win32 `user32.dll`:

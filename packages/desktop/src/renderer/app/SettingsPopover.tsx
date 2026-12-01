@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { SWITCHERS, THEMES, WIDGET_MODES, type Priority } from '../../shared/api.js';
+import { SWITCHERS, THEMES, WIDGET_MODES, type Priority, type UpdateStatus } from '../../shared/api.js';
 import { DEFAULT_HOTKEY, formatAccelerator } from '../../shared/hotkey.js';
 import { acceleratorFromEvent } from './hotkey.js';
 import { Popover } from '../views/shared/Popover.js';
@@ -110,8 +110,69 @@ export function SettingsPopover({ anchor, onClose }: { anchor: HTMLElement; onCl
             })}
           </div>
         </fieldset>
+        <UpdatesField />
       </div>
     </Popover>
+  );
+}
+
+/** Current version, update state, "Check now" and, once a new version is downloaded, "Restart to update". */
+function UpdatesField() {
+  const { updates } = useSettings();
+  const [status, setStatus] = useState<UpdateStatus | null>(null);
+
+  // Poll while the popover is open so download progress shows up.
+  useEffect(() => {
+    let alive = true;
+    const load = () => updates.getUpdateStatus().then((s) => alive && setStatus(s), () => {});
+    void load();
+    const timer = setInterval(load, 1000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [updates]);
+
+  if (!status) return null;
+  const text =
+    status.state === 'disabled'
+      ? t.settings.updateDisabled
+      : status.state === 'checking'
+        ? t.settings.updateChecking
+        : status.state === 'up-to-date'
+          ? t.settings.updateUpToDate
+          : status.state === 'downloading'
+            ? t.settings.updateDownloading(status.availableVersion ?? '', status.percent ?? 0)
+            : status.state === 'ready'
+              ? t.settings.updateReady(status.availableVersion ?? '')
+              : status.state === 'error'
+                ? t.settings.updateError
+                : t.settings.updateIdle;
+  return (
+    <fieldset>
+      <legend>{t.settings.updates}</legend>
+      <div className="settings__updates">
+        <span className="muted">
+          {status.currentVersion && t.settings.version(status.currentVersion)}
+          {text && ` · ${text}`}
+        </span>
+        {status.state === 'ready' ? (
+          <button className="btn btn--primary btn--sm" onClick={() => void updates.installUpdate()}>
+            {t.settings.restartToUpdate}
+          </button>
+        ) : (
+          status.state !== 'disabled' && (
+            <button
+              className="btn btn--sm"
+              disabled={status.state === 'checking' || status.state === 'downloading'}
+              onClick={() => void updates.checkForUpdates().then(setStatus, () => {})}
+            >
+              {t.settings.checkNow}
+            </button>
+          )
+        )}
+      </div>
+    </fieldset>
   );
 }
 

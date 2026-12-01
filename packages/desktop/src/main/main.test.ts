@@ -181,6 +181,13 @@ describe('ipc', () => {
     expect(onMutation).not.toHaveBeenCalled();
   });
 
+  it('update calls report "disabled" without an updater (dev runs, tests)', async () => {
+    const { api } = setup();
+    expect(await api.app.getUpdateStatus()).toMatchObject({ state: 'disabled' });
+    expect(await api.app.checkForUpdates()).toMatchObject({ state: 'disabled' });
+    await expect(api.app.installUpdate()).resolves.toBeNull();
+  });
+
   it('rejects unknown methods', async () => {
     const { deps, handlers } = setup();
     expect(await dispatch(deps, handlers, 'db.exec', [])).toMatchObject({ ok: false, error: { code: 'VALIDATION' } });

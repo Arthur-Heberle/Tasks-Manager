@@ -1066,6 +1066,14 @@ button {
   border-color: var(--focus);
 }
 
+.settings__updates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
 /* ---------- roadmap ---------- */
 
 .roadmap-view {

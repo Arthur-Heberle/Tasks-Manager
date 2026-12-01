@@ -11,6 +11,7 @@ import {
 } from '../shared/api.js';
 import { isValidAccelerator } from '../shared/hotkey.js';
 import { SettingsError, type SettingsStore } from './settings.js';
+import type { AppUpdater } from './updater.js';
 
 export interface IpcDeps {
   board: TaskBoard;
@@ -27,6 +28,10 @@ export interface IpcDeps {
   registerHotkey: (accelerator: string) => void;
   /** Pauses (unregisters) or resumes the global hotkey while a new one is being recorded. */
   pauseHotkey: (paused: boolean) => void;
+  /** In-app updates. Absent = updates disabled (tests, dev). */
+  updater?: AppUpdater;
+  /** Version shown when there is no updater. */
+  appVersion?: string;
 }
 
 export type Handlers = {
@@ -56,6 +61,7 @@ export function snapshot(board: TaskBoard): Snapshot {
 
 export function createHandlers(deps: IpcDeps): Handlers {
   const { board, settings } = deps;
+  const noUpdates = () => ({ state: 'disabled' as const, currentVersion: deps.appVersion ?? '' });
   const changeSettings = (patch: Partial<Settings>): Settings => {
     const previous = settings.get();
     const next = settings.set(patch);
@@ -127,6 +133,9 @@ export function createHandlers(deps: IpcDeps): Handlers {
       deps.registerHotkey(accelerator);
       return changeSettings({ hotkey: accelerator });
     },
+    'app.getUpdateStatus': () => deps.updater?.status() ?? noUpdates(),
+    'app.checkForUpdates': () => deps.updater?.check() ?? noUpdates(),
+    'app.installUpdate': () => deps.updater?.install(),
     'app.pauseHotkey': (paused) => {
       if (typeof paused !== 'boolean') throw new SettingsError('pauseHotkey needs true or false');
       deps.pauseHotkey(paused);

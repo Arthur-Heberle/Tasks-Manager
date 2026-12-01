@@ -7,6 +7,9 @@ export interface TrayActions {
   isWidgetOn(): boolean;
   toggleWidget(): void;
   autoStart: { available: boolean; isEnabled(): boolean; setEnabled(on: boolean): void };
+  /** The downloaded version waiting for a restart, or null. */
+  update?(): string | null;
+  installUpdate?(): void;
   quit(): void;
 }
 
@@ -22,8 +25,15 @@ export function createTray(icon: NativeImage, actions: TrayActions): AppTray {
   tray.on('click', () => actions.toggleWindow());
 
   const refresh = () => {
+    const update = actions.update?.() ?? null;
     tray.setContextMenu(
       Menu.buildFromTemplate([
+        ...(update
+          ? ([
+              { label: `Restart to update to ${update}`, click: () => actions.installUpdate?.() },
+              { type: 'separator' },
+            ] as const)
+          : []),
         { label: actions.isWindowVisible() ? 'Hide TaskBoard' : 'Show TaskBoard', click: () => actions.toggleWindow() },
         { label: 'New task', click: () => actions.newTask() },
         { type: 'separator' },

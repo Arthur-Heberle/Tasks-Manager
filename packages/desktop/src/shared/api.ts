@@ -102,6 +102,17 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export const WIDGET_OPACITY_MIN = 0.4;
 
+/** In-app update state (installed app only; dev runs are `disabled`). */
+export interface UpdateStatus {
+  state: 'disabled' | 'idle' | 'checking' | 'downloading' | 'ready' | 'up-to-date' | 'error';
+  currentVersion: string;
+  /** The newer version being downloaded or ready to install. */
+  availableVersion?: string;
+  /** Download progress, 0–100. */
+  percent?: number;
+  error?: string;
+}
+
 /** Every call the renderer can make. Mirrors the core services, plus a few app calls. */
 export interface ApiMethods {
   'data.snapshot': () => Snapshot;
@@ -161,6 +172,11 @@ export interface ApiMethods {
    * current combo before the window sees it). `false` re-registers it.
    */
   'app.pauseHotkey': (paused: boolean) => void;
+  'app.getUpdateStatus': () => UpdateStatus;
+  /** Checks GitHub Releases now; a newer version downloads in the background. */
+  'app.checkForUpdates': () => UpdateStatus;
+  /** Restarts into the downloaded version. No-op unless one is ready. */
+  'app.installUpdate': () => void;
 }
 
 export type ApiMethod = keyof ApiMethods;
@@ -212,6 +228,9 @@ export const API_METHODS: readonly ApiMethod[] = [
   'app.openTask',
   'app.setHotkey',
   'app.pauseHotkey',
+  'app.getUpdateStatus',
+  'app.checkForUpdates',
+  'app.installUpdate',
   ...MUTATING_METHODS,
 ];
 

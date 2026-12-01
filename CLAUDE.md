@@ -56,6 +56,7 @@ while the desktop app is closed.
 installer with no admin prompt. It installs to `%LOCALAPPDATA%\Programs\taskboard` and includes the MCP server.
 See [docs/domains/mcp.md](docs/domains/mcp.md) for how to register it in Claude Code or other agents.
 Uninstalling removes the app **and** `%APPDATA%\TaskBoard` (your tasks). Export them first if you want to keep them.
+From 1.1.0 the app updates itself from GitHub Releases (asks before restarting). Publish a version with `npm run release`.
 
 ## Documentation
 

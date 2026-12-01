@@ -172,6 +172,17 @@ export const t = {
     hotkeyRecording: 'Press the new keys… (Esc cancels)',
     hotkeyNeedsModifier: 'Use Ctrl, Alt or Win plus one key.',
     widgetMode: 'Widget',
+    updates: 'Updates',
+    version: (v: string) => `Version ${v}`,
+    updateDisabled: 'Updates work in the installed app only.',
+    updateIdle: '',
+    updateChecking: 'Checking…',
+    updateUpToDate: 'Up to date',
+    updateDownloading: (v: string, pct: number) => `Downloading ${v}… ${pct}%`,
+    updateReady: (v: string) => `Version ${v} is ready.`,
+    updateError: 'Could not check for updates (offline?).',
+    checkNow: 'Check now',
+    restartToUpdate: 'Restart to update',
   },
 
   widget: {

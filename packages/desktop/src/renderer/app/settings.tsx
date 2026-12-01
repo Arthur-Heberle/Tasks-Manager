@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { DEFAULT_SETTINGS, type Settings, type TaskBoardApi } from '../../shared/api.js';
 
+type UpdatesApi = TaskBoardApi['app'];
+
 interface SettingsContextValue {
   settings: Settings;
   loaded: boolean;
@@ -9,6 +11,8 @@ interface SettingsContextValue {
   setHotkey(accelerator: string): Promise<void>;
   /** Pauses the global hotkey while a new one is recorded (`false` resumes it). */
   pauseHotkey(paused: boolean): Promise<void>;
+  /** In-app updates (status, check now, restart to update). */
+  updates: Pick<UpdatesApi, 'getUpdateStatus' | 'checkForUpdates' | 'installUpdate'>;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -75,7 +79,9 @@ export function SettingsProvider({
   );
 
   return (
-    <SettingsContext.Provider value={{ settings, loaded, update, setHotkey, pauseHotkey }}>{children}</SettingsContext.Provider>
+    <SettingsContext.Provider value={{ settings, loaded, update, setHotkey, pauseHotkey, updates: api.app }}>
+      {children}
+    </SettingsContext.Provider>
   );
 }
 

@@ -12,8 +12,10 @@ git clone https://github.com/Arthur-Heberle/Tasks-Manager.git
 cd Tasks-Manager
 npm install
 npm run dist:desktop
-.\packages\desktop\release\TaskBoard-Setup-1.0.0.exe
+.\packages\desktop\release\TaskBoard-Setup-1.1.0.exe
 ```
+
+Or download `TaskBoard-Setup-<version>.exe` from the [Releases](https://github.com/Arthur-Heberle/Tasks-Manager/releases).
 
 - No admin needed. If SmartScreen warns, click **More info** → **Run anyway**.
 - `allow-scripts` warnings from npm can be ignored.
@@ -23,6 +25,18 @@ npm run dist:desktop
 - `Ctrl+Alt+Space` shows/hides the window, `Ctrl+N` adds a task.
 - Closing the window keeps it in the tray. Tray → **Quit** exits.
 - Theme, hotkey, auto-archive and widget mode are in **Settings** (top bar).
+
+## Update
+
+From 1.1.0 on, the app updates itself from GitHub Releases. It checks at start and every 6 hours, downloads a
+new version in the background, then asks you (notification, tray menu, or **Settings → Updates**) to restart.
+It never installs without asking. Your tasks stay.
+
+You can also run a newer `TaskBoard-Setup-<version>.exe` over the installed app. **Don't uninstall to update**:
+uninstalling deletes your tasks.
+
+Publishing an update (maintainer): bump `version` in `packages/desktop/package.json`, commit and push, then
+`npm run release` (needs `gh auth login` once). It builds the installer and creates the GitHub release `v<version>`.
 
 ## Connect Claude Code
 

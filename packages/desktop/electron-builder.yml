@@ -34,3 +34,10 @@ nsis:
   # Removes %APPDATA%\TaskBoard (tasks, settings, backups) on uninstall, not on update.
   deleteAppDataOnUninstall: true
   artifactName: TaskBoard-Setup-${version}.exe
+# In-app updates (electron-updater) read latest.yml from the GitHub Releases of this public repo.
+# `npm run release` uploads the installer, its blockmap and latest.yml to a release named v<version>.
+publish:
+  provider: github
+  owner: Arthur-Heberle
+  repo: Tasks-Manager
+  releaseType: release

@@ -1,9 +1,10 @@
 /**
  * Electron main (desktop-shell): tray app with close-to-hide, low-RAM mode (the hidden main window
- * is destroyed after a minute), global hotkey, start with Windows, single instance, and the
- * IPC bridge to core.
+ * is destroyed after a minute), global hotkey, start with Windows, single instance, in-app updates
+ * (GitHub Releases, installed only after the user agrees), and the IPC bridge to core.
  */
 import { createServices, defaultDbPath, type TaskBoard } from '@taskboard/core';
+import electronUpdater from 'electron-updater';
 import { BrowserWindow, Notification, app, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme } from 'electron';
 import { writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -19,6 +20,7 @@ import { MainWindow } from './main-window.js';
 import { startRemindersRunner, type RemindersRunner } from './reminders-runner.js';
 import { createSettingsStore, type SettingsStore } from './settings.js';
 import { createTray, type AppTray } from './tray.js';
+import { createUpdater, type AppUpdater } from './updater.js';
 import { WidgetWindow } from './widget-window.js';
 import { createWindowStateStore, type WindowStateStore } from './window-state.js';
 
@@ -39,6 +41,7 @@ let widget: WidgetWindow;
 let tray: AppTray | undefined;
 let hotkey: Hotkey | undefined;
 let reminders: RemindersRunner | undefined;
+let updater: AppUpdater | undefined;
 let quitting = false;
 /**
  * Shown notifications stay referenced until clicked, or GC could drop them with their click handler
@@ -173,8 +176,27 @@ function start(): void {
     );
   }
 
+  updater = createUpdater({
+    enabled: app.isPackaged && !customDb,
+    currentVersion: app.getVersion(),
+    backend: () => electronUpdater.autoUpdater,
+    onReady: (version) => {
+      tray?.refresh();
+      notify(`TaskBoard ${version} is ready`, 'Click to restart TaskBoard and update. Your tasks stay.', () =>
+        updater?.install(),
+      );
+    },
+    onChange: () => tray?.refresh(),
+    beforeInstall: () => {
+      quitting = true;
+    },
+    log: (message) => console.error(message),
+  });
+
   const deps: IpcDeps = {
     board,
+    updater,
+    appVersion: app.getVersion(),
     settings,
     exportJson,
     onMutation: () => watch?.notify(),
@@ -209,6 +231,11 @@ function start(): void {
       applySettings(settings.set({ widgetEnabled: !previous.widgetEnabled }), previous);
     },
     autoStart,
+    update: () => {
+      const s = updater?.status();
+      return s?.state === 'ready' && s.availableVersion ? s.availableVersion : null;
+    },
+    installUpdate: () => updater?.install(),
     quit,
   });
 
@@ -254,6 +281,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('will-quit', () => {
+    updater?.stop();
     reminders?.stop();
     hotkey?.dispose();
     tray?.destroy();
