@@ -41,6 +41,8 @@ Typed in `packages/desktop/src/shared/api.ts`.
   the renderer subscribes, because a re-created window gets them right after loading (session 3)
 - Session-3 settings keys: `hotkey`, `widgetEnabled`, `widgetShowDone`, `widgetOpacity` (0.4–1),
   `categoryFilter` (selected chips, restored when the window is re-created).
+- Desktop-mode settings key: `widgetMode`: `'on-desktop' | 'always-on-top'` (default `'on-desktop'`).
+  Changing it re-creates the widget window in the new mode.
 - `onDataChanged` also fires when `visiblePriorities` changes, so the widget follows it.
 - Transport: the preload exposes a raw `window.taskboard.call(method, args)` that resolves to
   `{ ok, value | error }`, and the renderer wraps it into `window.api`. Failed calls reject with an
@@ -63,6 +65,22 @@ in main on startup, then every hour, and whenever settings change. It only runs 
   electron-builder), `process.execPath` in development.
 - Placeholder icons in `packages/desktop/resources/` (`icon.png`, `tray.png`, `tray@2x.png`). Session 4
   must ship them (`extraResources`) and may replace them.
+
+## Desktop attach (widget on-desktop mode, not yet implemented)
+- New module `packages/desktop/src/main/desktop-attach.ts`, using `koffi` (FFI, no native build
+  step) to call Win32 `user32.dll`:
+  1. `FindWindowW("Progman")`, then `SendMessageTimeoutW(progman, 0x052C, …)` so Explorer spawns a `WorkerW`.
+  2. Find the window that hosts `SHELLDLL_DefView`. This must handle both layouts: before 24H2 it
+     is a top-level `WorkerW` sibling, and on 24H2+ the `WorkerW` is a child of `Progman`. Pick the
+     right parent from `EnumWindows`/`FindWindowExW`.
+  3. `SetParent(widgetHwnd, host)`. The HWND comes from `BrowserWindow.getNativeWindowHandle()`.
+- Re-attach when Explorer restarts (registered `TaskbarCreated` message, via `hookWindowMessage`) and
+  on `screen` `display-added/removed/metrics-changed`.
+- If any step fails: create the widget in `always-on-top` for this run and show one notification.
+- `widget-window.ts` picks the mode from `widgetMode`. On-desktop windows use `skipTaskbar: true` and
+  `alwaysOnTop: false`.
+- `koffi` is a dependency of `packages/desktop`. Session 4 packaging must include it (it ships
+  prebuilt binaries, so there's no electron-rebuild).
 
 ## Depends on
 - core (services), reminders

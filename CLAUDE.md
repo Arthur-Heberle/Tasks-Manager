@@ -30,7 +30,8 @@ while the desktop app is closed.
   - Global hotkey `Ctrl+Alt+Space` to show/hide the window.
   - Starts with Windows (optional, starts hidden in the tray).
 - **Due-date reminders** as Windows notifications. These fire only while the app is running.
-- **Always-on-top widget**: a small floating window with all tasks of the **Tasks** category.
+- **Widget**: a small window with all tasks of the **Tasks** category, shown either on the
+  desktop (behind your windows, like part of the wallpaper; default) or always on top.
 - **Claude Code integration**: an MCP server that lets Claude list, create, update, move,
   complete, annotate and delete tasks. Reading is free. Every change needs the user's approval.
 
