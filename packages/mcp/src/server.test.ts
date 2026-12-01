@@ -1,0 +1,114 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { IN_MEMORY, createServices, type TaskBoard } from '@taskboard/core';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createTaskBoardServer } from './server.js';
+
+describe('taskboard MCP server', () => {
+  let board: TaskBoard;
+  let client: Client;
+
+  beforeEach(async () => {
+    board = createServices(IN_MEMORY);
+    const server = createTaskBoardServer(board);
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverSide);
+    client = new Client({ name: 'test', version: '0.0.0' });
+    await client.connect(clientSide);
+  });
+
+  afterEach(async () => {
+    await client.close();
+    board.close();
+  });
+
+  async function call(name: string, args: Record<string, unknown> = {}) {
+    const res = await client.callTool({ name, arguments: args });
+    const content = res.content as Array<{ type: string; text: string }>;
+    const text = content[0]!.text;
+    return { isError: res.isError === true, text, json: res.isError ? undefined : JSON.parse(text) };
+  }
+
+  it('exposes the 9 tools with the right annotations', async () => {
+    const { tools } = await client.listTools();
+    const byName = Object.fromEntries(tools.map((t) => [t.name, t.annotations]));
+    expect(Object.keys(byName).sort()).toEqual([
+      'add_note',
+      'complete_task',
+      'create_task',
+      'delete_task',
+      'get_task',
+      'list_categories',
+      'list_tasks',
+      'move_task',
+      'update_task',
+    ]);
+    for (const read of ['list_tasks', 'get_task', 'list_categories']) {
+      expect(byName[read]?.readOnlyHint).toBe(true);
+    }
+    for (const write of ['create_task', 'update_task', 'move_task', 'complete_task', 'add_note', 'delete_task']) {
+      expect(byName[write]?.readOnlyHint).toBe(false);
+    }
+    expect(byName.delete_task?.destructiveHint).toBe(true);
+    expect(byName.create_task?.destructiveHint).toBe(false);
+  });
+
+  it('lists categories', async () => {
+    const { json } = await call('list_categories');
+    expect(json.map((c: { name: string }) => c.name)).toEqual(['Tasks', 'Personal', 'Study', 'Work']);
+    expect(json[0].is_default).toBe(true);
+  });
+
+  it('creates, reads, updates, moves and completes a task', async () => {
+    const created = (await call('create_task', { title: 'Read chapter 3', category: 'study', priority: 'high' })).json;
+    expect(created).toMatchObject({ title: 'Read chapter 3', category: 'Study', priority: 'high', status: 'todo' });
+
+    const defaults = (await call('create_task', { title: 'No category' })).json;
+    expect(defaults).toMatchObject({ category: 'Tasks', priority: 'med' });
+
+    const updated = (
+      await call('update_task', { id: created.id, due_at: '2026-12-01T09:00:00Z', description: 'pages 40-60' })
+    ).json;
+    expect(updated).toMatchObject({ due_at: '2026-12-01T09:00:00.000Z', description: 'pages 40-60' });
+
+    const cleared = (await call('update_task', { id: created.id, due_at: null })).json;
+    expect(cleared.due_at).toBeNull();
+
+    expect((await call('move_task', { id: created.id, status: 'doing' })).json.status).toBe('doing');
+    const done = (await call('complete_task', { id: created.id })).json;
+    expect(done.status).toBe('done');
+    expect(done.completed_at).not.toBeNull();
+
+    const listed = (await call('list_tasks', { status: 'done' })).json;
+    expect(listed.map((t: { title: string }) => t.title)).toEqual(['Read chapter 3']);
+    expect((await call('list_tasks', { category: 'STUDY' })).json).toHaveLength(1);
+    expect((await call('list_tasks', { search: 'category' })).json).toHaveLength(1);
+  });
+
+  it('notes are written as claude and returned by get_task', async () => {
+    const t = (await call('create_task', { title: 'x' })).json;
+    await call('add_note', { id: t.id, body: 'Did the thing' });
+    const got = (await call('get_task', { id: t.id })).json;
+    expect(got.notes).toHaveLength(1);
+    expect(got.notes[0]).toMatchObject({ body: 'Did the thing', author: 'claude' });
+  });
+
+  it('delete_task archives; include_archived shows it again', async () => {
+    const t = (await call('create_task', { title: 'old' })).json;
+    expect((await call('delete_task', { id: t.id })).json).toEqual({ ok: true, id: t.id, archived: true });
+    expect((await call('list_tasks')).json).toEqual([]);
+    const all = (await call('list_tasks', { include_archived: true })).json;
+    expect(all[0].archived_at).not.toBeNull();
+    expect(board.tasks.get(t.id)).not.toBeNull();
+  });
+
+  it('returns readable errors', async () => {
+    const unknownCategory = await call('create_task', { title: 'x', category: 'Gym' });
+    expect(unknownCategory).toMatchObject({ isError: true });
+    expect(unknownCategory.text).toMatch(/Unknown category "Gym". Available: Tasks, Personal, Study, Work/);
+
+    expect((await call('get_task', { id: 'nope' })).text).toMatch(/Task not found: nope/);
+    expect((await call('create_task', { title: 'x', due_at: 'next friday' })).text).toMatch(/ISO datetime/);
+    expect((await call('move_task', { id: 'x', status: 'later' })).isError).toBe(true);
+  });
+});

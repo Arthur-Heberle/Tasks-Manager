@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "noEmit": true },
-  "include": ["packages/core/src", "vitest.config.ts"]
+  "include": ["packages/core/src", "packages/mcp/src", "vitest.config.ts"]
 }

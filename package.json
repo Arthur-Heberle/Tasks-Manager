@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "build": "npm run build -w @taskboard/core && npm run build -w @taskboard/mcp",
-    "typecheck": "tsc -p tsconfig.json && tsc -p packages/mcp --noEmit",
+    "typecheck": "npm run build -w @taskboard/core && tsc -p tsconfig.json",
     "test": "npm run build -w @taskboard/core && vitest run"
   },
   "devDependencies": {

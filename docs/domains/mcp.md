@@ -48,9 +48,13 @@ How it is enforced:
 - Tool annotations: read tools `readOnlyHint: true`. `delete_task` `destructiveHint: true`.
 
 ## Registration (once, user scope)
+Build first (`npm run build` at the repo root), then:
 ```
 claude mcp add --scope user taskboard -- node "C:\Users\Arthur Heberle\projects\TODOs\packages\mcp\dist\index.js"
 ```
+
+The server uses `%APPDATA%\TaskBoard\tasks.db`. For testing, the env var `TASKBOARD_DB_PATH`
+points it at another file.
 
 ## Depends on
 - core (services + persistence)

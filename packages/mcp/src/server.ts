@@ -1,0 +1,260 @@
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import {
+  DomainError,
+  NotFoundError,
+  PRIORITIES,
+  TASK_STATUSES,
+  ValidationError,
+  type Category,
+  type Note,
+  type Services,
+  type Task,
+} from '@taskboard/core';
+import { z } from 'zod';
+
+const DATE_HELP =
+  'ISO 8601 datetime, e.g. 2026-12-01T09:00:00-03:00. Without an offset it is read in this computer\'s local time zone.';
+
+const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
+const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
+
+/** Tool output shape (snake_case, category shown by name). */
+function taskView(task: Task, categories: Map<string, Category>) {
+  return {
+    id: task.id,
+    title: task.title,
+    description: task.description,
+    status: task.status,
+    category: categories.get(task.categoryId)?.name ?? task.categoryId,
+    priority: task.priority,
+    due_at: task.dueAt,
+    remind_at: task.remindAt,
+    position: task.position,
+    created_at: task.createdAt,
+    updated_at: task.updatedAt,
+    completed_at: task.completedAt,
+    archived_at: task.archivedAt,
+  };
+}
+
+function noteView(note: Note) {
+  return {
+    id: note.id,
+    body: note.body,
+    author: note.author,
+    created_at: note.createdAt,
+    updated_at: note.updatedAt,
+  };
+}
+
+function ok(value: unknown): CallToolResult {
+  return { content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] };
+}
+
+function fail(message: string): CallToolResult {
+  return { isError: true, content: [{ type: 'text', text: message }] };
+}
+
+/** Runs a tool body and turns domain errors into readable tool errors. */
+function handle<A>(fn: (args: A) => unknown): (args: A) => Promise<CallToolResult> {
+  return async (args) => {
+    try {
+      return ok(fn(args));
+    } catch (err) {
+      if (err instanceof DomainError) return fail(err.message);
+      return fail(`Unexpected error: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+}
+
+export function createTaskBoardServer(board: Services, version = '0.1.0'): McpServer {
+  const server = new McpServer({ name: 'taskboard', version });
+
+  const categoryMap = () => new Map(board.categories.list().map((c) => [c.id, c]));
+  const view = (task: Task) => taskView(task, categoryMap());
+
+  /** Category inputs are names, matched case-insensitively. */
+  const categoryIdByName = (name: string): string => {
+    const category = board.categories.findByName(name);
+    if (!category) {
+      const names = board.categories.list().map((c) => c.name).join(', ');
+      throw new ValidationError(`Unknown category "${name}". Available: ${names}`);
+    }
+    return category.id;
+  };
+
+  const requireTask = (id: string): Task => {
+    const task = board.tasks.get(id);
+    if (!task) throw new NotFoundError('Task', id);
+    return task;
+  };
+
+  const status = z.enum(TASK_STATUSES);
+  const priority = z.enum(PRIORITIES);
+  const id = z.string().min(1).describe('Task id');
+
+  server.registerTool(
+    'list_tasks',
+    {
+      title: 'List tasks',
+      description:
+        'List tasks, ordered by status (todo, doing, done) then board position. Archived (deleted) tasks are hidden unless include_archived is true.',
+      inputSchema: {
+        status: status.optional(),
+        category: z.string().optional().describe('Category name (case-insensitive)'),
+        due_before: z.string().optional().describe(`Only tasks due strictly before this time. ${DATE_HELP}`),
+        search: z.string().optional().describe('Case-insensitive text in title or description'),
+        include_archived: z.boolean().optional(),
+      },
+      annotations: READ,
+    },
+    handle((a) => {
+      const map = categoryMap();
+      return board.tasks
+        .list({
+          status: a.status,
+          categoryId: a.category === undefined ? undefined : categoryIdByName(a.category),
+          dueBefore: a.due_before,
+          search: a.search,
+          includeArchived: a.include_archived,
+        })
+        .map((t) => taskView(t, map));
+    }),
+  );
+
+  server.registerTool(
+    'get_task',
+    {
+      title: 'Get task',
+      description: 'Get one task with its notes (oldest first).',
+      inputSchema: { id },
+      annotations: READ,
+    },
+    handle((a) => ({ ...view(requireTask(a.id)), notes: board.notes.listForTask(a.id).map(noteView) })),
+  );
+
+  server.registerTool(
+    'list_categories',
+    {
+      title: 'List categories',
+      description: 'List categories. The default one (is_default) receives tasks created without a category.',
+      inputSchema: {},
+      annotations: READ,
+    },
+    handle(() =>
+      board.categories.list().map((c) => ({ id: c.id, name: c.name, color: c.color, is_default: c.isDefault })),
+    ),
+  );
+
+  server.registerTool(
+    'create_task',
+    {
+      title: 'Create task',
+      description:
+        'Create a task in To do (bottom of the column). Without a category it goes to the default category; default priority is med.',
+      inputSchema: {
+        title: z.string().min(1),
+        description: z.string().optional().describe('Markdown'),
+        category: z.string().optional().describe('Category name (case-insensitive)'),
+        priority: priority.optional(),
+        due_at: z.string().optional().describe(DATE_HELP),
+        remind_at: z.string().optional().describe(DATE_HELP),
+      },
+      annotations: WRITE,
+    },
+    handle((a) =>
+      view(
+        board.tasks.create({
+          title: a.title,
+          description: a.description,
+          categoryId: a.category === undefined ? undefined : categoryIdByName(a.category),
+          priority: a.priority,
+          dueAt: a.due_at,
+          remindAt: a.remind_at,
+        }),
+      ),
+    ),
+  );
+
+  server.registerTool(
+    'update_task',
+    {
+      title: 'Update task',
+      description:
+        'Edit a task. Only the given fields change. Pass null to clear description, due_at or remind_at. Use move_task / complete_task to change status.',
+      inputSchema: {
+        id,
+        title: z.string().min(1).optional(),
+        description: z.string().nullable().optional().describe('Markdown, or null to clear'),
+        category: z.string().optional().describe('Category name (case-insensitive)'),
+        priority: priority.optional(),
+        due_at: z.string().nullable().optional().describe(`${DATE_HELP} null clears it.`),
+        remind_at: z.string().nullable().optional().describe(`${DATE_HELP} null clears it.`),
+      },
+      annotations: { ...WRITE, idempotentHint: true },
+    },
+    handle((a) =>
+      view(
+        board.tasks.update(a.id, {
+          title: a.title,
+          description: a.description,
+          categoryId: a.category === undefined ? undefined : categoryIdByName(a.category),
+          priority: a.priority,
+          dueAt: a.due_at,
+          remindAt: a.remind_at,
+        }),
+      ),
+    ),
+  );
+
+  server.registerTool(
+    'move_task',
+    {
+      title: 'Move task',
+      description: 'Move a task to another column (bottom). Moving to done marks it completed; moving out clears that.',
+      inputSchema: { id, status },
+      annotations: { ...WRITE, idempotentHint: true },
+    },
+    handle((a) => view(board.tasks.move(a.id, a.status))),
+  );
+
+  server.registerTool(
+    'complete_task',
+    {
+      title: 'Complete task',
+      description: 'Mark a task as done.',
+      inputSchema: { id },
+      annotations: { ...WRITE, idempotentHint: true },
+    },
+    handle((a) => view(board.tasks.complete(a.id))),
+  );
+
+  server.registerTool(
+    'add_note',
+    {
+      title: 'Add note',
+      description: 'Add a markdown note to a task\'s history (author: claude). Use it to log what you did.',
+      inputSchema: { id, body: z.string().min(1).describe('Markdown') },
+      annotations: WRITE,
+    },
+    handle((a) => noteView(board.notes.add(a.id, a.body, 'claude'))),
+  );
+
+  server.registerTool(
+    'delete_task',
+    {
+      title: 'Delete task',
+      description:
+        'Delete (archive) a task. It disappears from the board; the user can restore or permanently delete it from the app\'s archive.',
+      inputSchema: { id },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    handle((a) => {
+      board.tasks.delete(a.id);
+      return { ok: true, id: a.id, archived: true };
+    }),
+  );
+
+  return server;
+}
