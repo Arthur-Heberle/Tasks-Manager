@@ -5,7 +5,7 @@ A history of notes attached to a task. Claude uses it to log what it did on a ta
 working through MCP.
 
 ## Responsibilities
-- Add and list notes for a task.
+- Add, list, edit and delete notes for a task.
 
 ## Out of scope
 - Editing the task itself (see [tasks](tasks.md)).
@@ -18,10 +18,13 @@ working through MCP.
 | body | string | markdown, non-empty |
 | author | `me` \| `claude` | |
 | created_at | ISO datetime | |
+| updated_at | ISO datetime \| null | set when the note is edited |
 
 ## Public contract (`NoteService`)
 - `add(taskId, body, author) → Note`
 - `listForTask(taskId) → Note[]` (oldest first)
+- `update(noteId, body) → Note`
+- `delete(noteId) → void`
 
 Repository interface: `NoteRepository`.
 
@@ -33,7 +36,8 @@ Repository interface: `NoteRepository`.
 
 ## Acceptance criteria
 - Adding a note to a missing task fails with a clear error.
-- Notes are deleted when their task is deleted.
+- Notes are deleted when their task is purged (hard delete). Archiving a task keeps its notes.
+- Editing a note to an empty body is rejected.
 
-## Open questions
-- Can notes be edited or deleted after they are created?
+## Decisions
+- Notes can be edited and deleted after creation.

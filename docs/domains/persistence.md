@@ -8,6 +8,9 @@ Store everything in a local SQLite database shared by the desktop app and the MC
 - Run versioned migrations on open.
 - Implement repository interfaces: `TaskRepository`, `CategoryRepository`,
   `NoteRepository`, plus reminder sent-state.
+- Daily automatic backup: on the first DB open of each day (desktop app or MCP), copy the DB to
+  `%APPDATA%\TaskBoard\backups\` and keep the last 7 backups.
+- JSON export of all data (export only, no import). Triggered from the desktop app.
 - Expose a change signal (`PRAGMA data_version`) so the desktop app can detect writes made by
   other processes.
 
@@ -23,6 +26,8 @@ At most one category has `is_default = 1` (the permanent **Tasks** category, see
 - `openDatabase(path?) → Db`
 - `createRepositories(db) → { tasks, categories, notes, reminders }`
 - `getDataVersion(db) → number`
+- `backupIfNeeded(db, backupDir, keep = 7) → string | null` (path of the new backup, if made)
+- `exportJson(db) → object` (all categories, tasks incl. archived, notes)
 
 ## Depends on
 - domain repository interfaces
@@ -40,5 +45,5 @@ At most one category has `is_default = 1` (the permanent **Tasks** category, see
   (electron-builder `install-app-deps`). The mcp package runs on plain Node and needs its own
   install. Do not share the compiled binary between them.
 
-## Open questions
-- Should there be automatic backups or an export (e.g. JSON)?
+## Decisions
+- Daily automatic backups (keep 7) and a JSON export (no import).

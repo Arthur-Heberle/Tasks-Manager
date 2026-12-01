@@ -13,7 +13,7 @@ user's Claude subscription through Claude Code, so no API key is needed.
 ## Public contract (MCP tools)
 | Tool | Input | Result |
 |---|---|---|
-| `list_tasks` | `status?`, `category?`, `due_before?`, `search?` | tasks |
+| `list_tasks` | `status?`, `category?`, `due_before?`, `search?`, `include_archived?` | tasks |
 | `get_task` | `id` | task + notes |
 | `create_task` | `title`, `description?`, `category?`, `priority?`, `due_at?`, `remind_at?` | task |
 | `update_task` | `id`, any editable fields | task |
@@ -21,7 +21,7 @@ user's Claude subscription through Claude Code, so no API key is needed.
 | `complete_task` | `id` | task |
 | `add_note` | `id`, `body` | note |
 | `list_categories` | – | categories |
-| `delete_task` | `id` | ok |
+| `delete_task` | `id` | ok (archives the task; restore and hard delete are only in the app) |
 
 `category` inputs accept a category name (case-insensitive).
 
@@ -65,6 +65,11 @@ claude mcp add --scope user taskboard -- node "C:\Users\Arthur Heberle\projects\
 - Changes show up in the open desktop app within about 2 s.
 - With the settings above, read tools run without a prompt and every write tool asks for approval.
 
-## Open questions
-- Add a Claude Code slash command / skill such as `/next-task` ("pick my top Doing task, do it,
-  add a note, mark done")?
+## `/next-task` skill
+A user-scope Claude Code skill at `~/.claude/skills/next-task/SKILL.md`: pick the top task in
+Doing, do it, add a note, mark it done. Every write still asks for approval.
+
+## Decisions
+- `delete_task` archives only. No restore or purge through MCP.
+- `list_tasks` can include archived tasks with `include_archived`.
+- `/next-task` is added as a user-scope skill.

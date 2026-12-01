@@ -30,11 +30,15 @@ app is running.
 
 ## Acceptance criteria
 - Pure logic is unit-tested with fixed clocks.
-- A reminder never fires twice.
-- Done tasks never notify.
+- A reminder never fires twice for the same time.
+- Done tasks and archived tasks never notify.
+- Both `remind_at` and `due_at` notify (kind `remind` and `due`).
+- Reminders that came due while the app was closed are shown on startup.
+- Changing `remind_at` (or `due_at`) resets that reminder's sent state, so it fires again at
+  the new time.
 - Clicking a notification opens the task in the main window.
 
-## Open questions
-- Notify at `due_at` as well as at `remind_at`, or only at `remind_at`?
-- On startup, should reminders missed while the app was closed be shown?
-- If `remind_at` changes after a reminder was sent, should it fire again?
+## Decisions
+- Notify at both `remind_at` and `due_at`.
+- Missed reminders are shown on startup.
+- Changing the time re-arms the reminder.

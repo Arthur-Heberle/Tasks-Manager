@@ -18,7 +18,8 @@ Group tasks by area of life (Study, Work, Personal…), used for filtering and c
 | color | string | hex color |
 | is_default | boolean | true only for the permanent **Tasks** category |
 
-Seeds: **Tasks** (default, permanent), Study, Work, Personal.
+Seeds: **Tasks** (default, permanent) `#64748B`, Study `#3B82F6`, Work `#F59E0B`,
+Personal `#22C55E`.
 
 ## Default category: "Tasks"
 - Exactly one category, **Tasks**, is the main/default category (`is_default = true`).
@@ -49,5 +50,5 @@ Repository interface: `CategoryRepository`.
 - Deleting the **Tasks** category is rejected.
 - Deleting another category moves all its tasks to **Tasks** in the same transaction.
 
-## Open questions
-- Default seed colors?
+## Decisions
+- Seed colors: Tasks `#64748B`, Study `#3B82F6`, Work `#F59E0B`, Personal `#22C55E`.
