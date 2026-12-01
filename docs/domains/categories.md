@@ -16,10 +16,11 @@ Group tasks by area of life (Study, Work, Personal…), used for filtering and c
 | id | string (UUID) | |
 | name | string | required, unique (case-insensitive) |
 | color | string | hex color |
+| abbreviation | string | 1–4 characters, stored lowercase, not unique. Shown on cards (e.g. `sdy`). Default: first 3 letters/digits of the name, lowercased |
 | is_default | boolean | true only for the permanent **Tasks** category |
 
-Seeds: **Tasks** (default, permanent) `#64748B`, Study `#3B82F6`, Work `#F59E0B`,
-Personal `#22C55E`.
+Seeds: **Tasks** (default, permanent) `#64748B` `tsk`, Study `#3B82F6` `sdy`, Work `#F59E0B` `wrk`,
+Personal `#22C55E` `prs`.
 
 ## Default category: "Tasks"
 - Exactly one category, **Tasks**, is the main/default category (`is_default = true`).
@@ -30,8 +31,8 @@ Personal `#22C55E`.
 - The [widget](widget.md) shows the tasks of this category.
 
 ## Public contract (`CategoryService`)
-- `create({ name, color }) → Category`
-- `update(id, patch) → Category`
+- `create({ name, color, abbreviation? }) → Category`
+- `update(id, patch: { name?, color?, abbreviation? }) → Category`
 - `delete(id) → void` (moves the category's tasks to **Tasks**, fails for the default category)
 - `getDefault() → Category`
 - `list() → Category[]`
@@ -52,3 +53,6 @@ Repository interface: `CategoryRepository`.
 
 ## Decisions
 - Seed colors: Tasks `#64748B`, Study `#3B82F6`, Work `#F59E0B`, Personal `#22C55E`.
+- Abbreviation (session 2): added by migration 002. Existing seed categories (matched by their
+  original name) get `tsk` / `sdy` / `wrk` / `prs`, and all others get the default rule. The UI keeps category
+  colors to a small dot on the filter chips. Cards show only the abbreviation.

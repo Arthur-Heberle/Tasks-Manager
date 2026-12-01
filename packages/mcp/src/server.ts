@@ -143,7 +143,13 @@ export function createTaskBoardServer(board: Services, version = '0.1.0'): McpSe
       annotations: READ,
     },
     handle(() =>
-      board.categories.list().map((c) => ({ id: c.id, name: c.name, color: c.color, is_default: c.isDefault })),
+      board.categories.list().map((c) => ({
+        id: c.id,
+        name: c.name,
+        color: c.color,
+        abbreviation: c.abbreviation,
+        is_default: c.isDefault,
+      })),
     ),
   );
 

@@ -42,13 +42,29 @@ export function serviceSuite(label: string, make: (now: () => Date) => Services)
     describe('categories', () => {
       it('seeds Tasks (default), Study, Work, Personal with their colors', () => {
         const list = s.categories.list();
-        expect(list.map((c) => [c.name, c.color, c.isDefault])).toEqual([
-          ['Tasks', '#64748B', true],
-          ['Personal', '#22C55E', false],
-          ['Study', '#3B82F6', false],
-          ['Work', '#F59E0B', false],
+        expect(list.map((c) => [c.name, c.color, c.abbreviation, c.isDefault])).toEqual([
+          ['Tasks', '#64748B', 'tsk', true],
+          ['Personal', '#22C55E', 'prs', false],
+          ['Study', '#3B82F6', 'sdy', false],
+          ['Work', '#F59E0B', 'wrk', false],
         ]);
         expect(s.categories.getDefault().name).toBe('Tasks');
+      });
+
+      it('defaults the abbreviation to the first 3 letters, lowercased', () => {
+        expect(s.categories.create({ name: 'Gym', color: '#123456' }).abbreviation).toBe('gym');
+        expect(s.categories.create({ name: ' My Work ', color: '#123456' }).abbreviation).toBe('myw');
+        expect(s.categories.create({ name: 'Ab', color: '#123456' }).abbreviation).toBe('ab');
+      });
+
+      it('accepts, validates and edits abbreviations (1–4 chars, lowercase, not unique)', () => {
+        const c = s.categories.create({ name: 'Health', color: '#123456', abbreviation: ' HLTH ' });
+        expect(c.abbreviation).toBe('hlth');
+        expect(s.categories.update(c.id, { abbreviation: 'sdy' }).abbreviation).toBe('sdy');
+        expect(s.categories.get(c.id)!.abbreviation).toBe('sdy');
+        expect(() => s.categories.update(c.id, { abbreviation: '' })).toThrow(/Abbreviation/);
+        expect(() => s.categories.update(c.id, { abbreviation: 'toolong' })).toThrow(/Abbreviation/);
+        expect(() => s.categories.update(c.id, { abbreviation: 'a b' })).toThrow(/Abbreviation/);
       });
 
       it('creates, renames and recolors', () => {

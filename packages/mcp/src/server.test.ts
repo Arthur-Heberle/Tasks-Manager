@@ -57,6 +57,7 @@ describe('taskboard MCP server', () => {
     const { json } = await call('list_categories');
     expect(json.map((c: { name: string }) => c.name)).toEqual(['Tasks', 'Personal', 'Study', 'Work']);
     expect(json[0].is_default).toBe(true);
+    expect(json[0].abbreviation).toBe('tsk');
   });
 
   it('creates, reads, updates, moves and completes a task', async () => {

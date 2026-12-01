@@ -1,7 +1,13 @@
 import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors.js';
 import type { Runtime } from '../../shared/runtime.js';
 import type { TaskRepository } from '../tasks/repository.js';
-import type { Category, CreateCategoryInput, UpdateCategoryPatch } from './model.js';
+import {
+  ABBREVIATION_MAX_LENGTH,
+  defaultAbbreviation,
+  type Category,
+  type CreateCategoryInput,
+  type UpdateCategoryPatch,
+} from './model.js';
 import type { CategoryRepository } from './repository.js';
 
 const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -16,9 +22,11 @@ export class CategoryService {
   create(input: CreateCategoryInput): Category {
     const name = this.validName(input.name);
     const color = this.validColor(input.color);
+    const abbreviation =
+      input.abbreviation === undefined ? defaultAbbreviation(name) : this.validAbbreviation(input.abbreviation);
     return this.rt.tx.run(() => {
       this.assertUniqueName(name);
-      const category: Category = { id: this.rt.newId(), name, color, isDefault: false };
+      const category: Category = { id: this.rt.newId(), name, color, abbreviation, isDefault: false };
       this.categories.insert(category);
       return category;
     });
@@ -36,6 +44,7 @@ export class CategoryService {
         this.assertUniqueName(next.name, id);
       }
       if (patch.color !== undefined) next.color = this.validColor(patch.color);
+      if (patch.abbreviation !== undefined) next.abbreviation = this.validAbbreviation(patch.abbreviation);
       this.categories.update(next);
       return next;
     });
@@ -90,6 +99,17 @@ export class CategoryService {
       throw new ValidationError(`Color must be a hex color like #3B82F6, got: ${String(color)}`);
     }
     return color.toUpperCase();
+  }
+
+  private validAbbreviation(abbreviation: string): string {
+    const trimmed = typeof abbreviation === 'string' ? abbreviation.trim().toLocaleLowerCase() : '';
+    const length = Array.from(trimmed).length;
+    if (length < 1 || length > ABBREVIATION_MAX_LENGTH || /\s/.test(trimmed)) {
+      throw new ValidationError(
+        `Abbreviation must be 1–${ABBREVIATION_MAX_LENGTH} characters without spaces, got: ${String(abbreviation)}`,
+      );
+    }
+    return trimmed;
   }
 
   private assertUniqueName(name: string, exceptId?: string): void {

@@ -12,6 +12,8 @@ import { backupIfNeeded } from './backup.js';
 import { IN_MEMORY, getDataVersion, openDatabase, sqliteTransactor } from './db.js';
 import { createRepositories } from './index.js';
 import { schemaVersion } from './migrations/index.js';
+import { migration001Initial } from './migrations/001-initial.js';
+import Database from 'better-sqlite3';
 
 serviceSuite('sqlite', (now) => {
   const db = openDatabase(IN_MEMORY);
@@ -48,9 +50,32 @@ describe('persistence (file database)', () => {
     a.close();
 
     const b = createServices(dbPath, { backup: false });
-    expect(schemaVersion(b.db)).toBe(1);
+    expect(schemaVersion(b.db)).toBe(2);
     expect(b.categories.list().map((c) => c.name)).toEqual(['Tasks', 'Personal', 'Work']);
     b.close();
+  });
+
+  it('migration 002 backfills abbreviations on an existing v1 database', () => {
+    const v1 = new Database(dbPath);
+    v1.exec('CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)');
+    v1.transaction(() => {
+      migration001Initial.up(v1);
+      v1.prepare("INSERT INTO schema_migrations VALUES (1, 'initial', '2026-01-01')").run();
+      v1.prepare("INSERT INTO categories (id, name, color) VALUES ('g', 'Gym Time', '#000000')").run();
+      v1.prepare("UPDATE categories SET name = 'Inbox' WHERE is_default = 1").run();
+    })();
+    v1.close();
+
+    const s = createServices(dbPath, { backup: false });
+    expect(schemaVersion(s.db)).toBe(2);
+    expect(Object.fromEntries(s.categories.list().map((c) => [c.name, c.abbreviation]))).toEqual({
+      Inbox: 'inb',
+      'Gym Time': 'gym',
+      Personal: 'prs',
+      Study: 'sdy',
+      Work: 'wrk',
+    });
+    s.close();
   });
 
   it('the DB enforces a single default category', () => {
@@ -113,7 +138,7 @@ describe('persistence (file database)', () => {
     s.notes.add(t.id, 'note', 'me');
     s.tasks.delete(t.id);
     const data = s.exportJson();
-    expect(data).toMatchObject({ app: 'TaskBoard', schemaVersion: 1 });
+    expect(data).toMatchObject({ app: 'TaskBoard', schemaVersion: 2 });
     expect(data.categories).toHaveLength(4);
     expect(data.tasks.map((x) => x.title)).toEqual(['archived one']);
     expect(data.tasks[0]!.archivedAt).not.toBeNull();
