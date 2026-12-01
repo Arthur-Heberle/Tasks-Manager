@@ -9,7 +9,7 @@ import { useViewState } from '../viewState.js';
 /** Title + optional category. Enter adds to the bottom of To do and keeps focus for the next one. */
 export function QuickAdd() {
   const { categories, actions } = useTaskData();
-  const { filters } = useViewState();
+  const { filters, quickAddRequested, consumeQuickAdd } = useViewState();
   const suggested = quickAddCategoryId(filters.categoryIds, categories) ?? '';
   const [title, setTitle] = useState('');
   const [categoryId, setCategoryId] = useState(suggested);
@@ -18,6 +18,13 @@ export function QuickAdd() {
 
   // Follow the filter: a single selected chip becomes the default category.
   useEffect(() => setCategoryId(suggested), [suggested]);
+
+  // Tray "New task" asked for focus.
+  useEffect(() => {
+    if (!quickAddRequested) return;
+    consumeQuickAdd();
+    inputRef.current?.focus();
+  }, [quickAddRequested, consumeQuickAdd]);
 
   // Ctrl+N anywhere, or N when not typing, focuses quick-add.
   useEffect(() => {

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { SWITCHERS, THEMES, type Priority } from '../../shared/api.js';
+import { DEFAULT_HOTKEY, formatAccelerator } from '../../shared/hotkey.js';
+import { acceleratorFromEvent } from './hotkey.js';
 import { Popover } from '../views/shared/Popover.js';
 import { useSettings } from './settings.js';
 import { t } from './strings.js';
@@ -68,6 +70,7 @@ export function SettingsPopover({ anchor, onClose }: { anchor: HTMLElement; onCl
             {t.settings.days}
           </label>
         </fieldset>
+        <HotkeyField />
         <fieldset>
           <legend>{t.settings.priorities}</legend>
           <div className="settings__prios">
@@ -94,5 +97,66 @@ export function SettingsPopover({ anchor, onClose }: { anchor: HTMLElement; onCl
         </fieldset>
       </div>
     </Popover>
+  );
+}
+
+const MODIFIER_CODES = /^(Control|Alt|Shift|Meta|OS)(Left|Right)?$/;
+
+/** Shows the global hotkey; "Change" records the next key combo and registers it in main. */
+function HotkeyField() {
+  const { settings, setHotkey } = useSettings();
+  const [recording, setRecording] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const save = async (accelerator: string) => {
+    setRecording(false);
+    try {
+      await setHotkey(accelerator);
+      setError(null);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  return (
+    <fieldset>
+      <legend>{t.settings.hotkey}</legend>
+      <div className="settings__hotkey">
+        <button
+          className={`btn btn--sm settings__keys${recording ? ' is-recording' : ''}`}
+          aria-label={recording ? t.settings.hotkeyRecording : `${t.settings.hotkey}: ${formatAccelerator(settings.hotkey)}. ${t.settings.hotkeyChange}`}
+          onClick={() => {
+            setError(null);
+            setRecording(true);
+          }}
+          onBlur={() => setRecording(false)}
+          onKeyDown={(e) => {
+            if (!recording) return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.key === 'Escape') {
+              setRecording(false);
+              return;
+            }
+            if (MODIFIER_CODES.test(e.code)) return;
+            const accelerator = acceleratorFromEvent(e.nativeEvent);
+            if (accelerator) void save(accelerator);
+            else setError(t.settings.hotkeyNeedsModifier);
+          }}
+        >
+          {recording ? t.settings.hotkeyRecording : <kbd>{formatAccelerator(settings.hotkey)}</kbd>}
+        </button>
+        {settings.hotkey !== DEFAULT_HOTKEY && !recording && (
+          <button className="btn btn--ghost btn--sm" onClick={() => void save(DEFAULT_HOTKEY)}>
+            {t.settings.hotkeyReset}
+          </button>
+        )}
+      </div>
+      {error && (
+        <p className="settings__error" role="alert">
+          {error}
+        </p>
+      )}
+    </fieldset>
   );
 }

@@ -15,7 +15,11 @@ export function createApi(bridge: TaskBoardBridge): TaskBoardApi {
     const result = await bridge.call(method, args);
     if (!result.ok) throw new ApiError(result.error);
     return result.value;
-  }, bridge.onDataChanged);
+  }, {
+    onDataChanged: bridge.onDataChanged,
+    onOpenTask: bridge.onOpenTask,
+    onNewTask: bridge.onNewTask,
+  });
 }
 
 export function installApi(): TaskBoardApi {

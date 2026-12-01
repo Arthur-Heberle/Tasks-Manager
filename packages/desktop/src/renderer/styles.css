@@ -1315,6 +1315,29 @@ button {
   margin: 0;
 }
 
+.settings__hotkey {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings__keys kbd {
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.settings__keys.is-recording {
+  border-color: var(--focus);
+  color: var(--muted);
+}
+
+.settings__error {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--danger);
+}
+
 /* ---------- quick-add ---------- */
 
 .quick-add {

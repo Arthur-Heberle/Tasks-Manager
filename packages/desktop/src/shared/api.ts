@@ -16,6 +16,7 @@ import type {
   UpdateCategoryPatch,
   UpdateTaskPatch,
 } from '@taskboard/core';
+import { DEFAULT_HOTKEY } from './hotkey.js';
 
 export type { Category, Note, NoteAuthor, Priority, Task, TaskStatus };
 
@@ -47,6 +48,16 @@ export interface Settings {
   autoArchiveDays: number;
   /** Which priority labels cards show. */
   visiblePriorities: Priority[];
+  /** Global show/hide hotkey (Electron accelerator). Changed only through `app.setHotkey`. */
+  hotkey: string;
+  /** Whether the always-on-top widget is open. Changed through `app.toggleWidget`. */
+  widgetEnabled: boolean;
+  /** The widget also lists done tasks. */
+  widgetShowDone: boolean;
+  /** Widget window opacity, 0.4–1. */
+  widgetOpacity: number;
+  /** Category filter chips selected in the main window (restored after the window is re-created). */
+  categoryFilter: string[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -55,7 +66,14 @@ export const DEFAULT_SETTINGS: Settings = {
   lastView: 'board',
   autoArchiveDays: 7,
   visiblePriorities: ['high'],
+  hotkey: DEFAULT_HOTKEY,
+  widgetEnabled: false,
+  widgetShowDone: false,
+  widgetOpacity: 1,
+  categoryFilter: [],
 };
+
+export const WIDGET_OPACITY_MIN = 0.4;
 
 /** Every call the renderer can make. Mirrors the core services, plus a few app calls. */
 export interface ApiMethods {
@@ -87,6 +105,12 @@ export interface ApiMethods {
   'app.setSettings': (patch: Partial<Settings>) => Settings;
   /** Opens a Save dialog and writes the JSON export. Returns the saved path, or null if cancelled. */
   'app.exportJson': () => string | null;
+  /** Opens or closes the widget window. Returns whether it is now enabled. */
+  'app.toggleWidget': () => boolean;
+  /** Shows the main window with this task's detail drawer open. */
+  'app.openTask': (id: string) => void;
+  /** Registers a new global hotkey. Rejects (ValidationError) if it is invalid or taken; the old one stays. */
+  'app.setHotkey': (accelerator: string) => Settings;
 }
 
 export type ApiMethod = keyof ApiMethods;
@@ -119,11 +143,18 @@ export const API_METHODS: readonly ApiMethod[] = [
   'app.getSettings',
   'app.setSettings',
   'app.exportJson',
+  'app.toggleWidget',
+  'app.openTask',
+  'app.setHotkey',
   ...MUTATING_METHODS,
 ];
 
 export const IPC_CALL = 'taskboard:call';
 export const IPC_DATA_CHANGED = 'taskboard:data-changed';
+/** Main → renderer: open this task's detail drawer (notification or widget click). */
+export const IPC_OPEN_TASK = 'taskboard:open-task';
+/** Main → renderer: tray "New task" (go to the board and focus quick-add). */
+export const IPC_NEW_TASK = 'taskboard:new-task';
 
 /** Errors cross IPC as plain data so the renderer keeps the name, code and message. */
 export interface SerializedError {
@@ -147,18 +178,27 @@ export interface TaskBoardApi {
   categories: Group<'categories'>;
   notes: Group<'notes'>;
   app: Group<'app'>;
-  /** Called when the data changed (own writes or another process such as the MCP server). Returns an unsubscribe. */
+  /**
+   * Called when the data changed (own writes or another process such as the MCP server), and when
+   * settings that change how tasks look (e.g. `visiblePriorities`) changed. Returns an unsubscribe.
+   */
   onDataChanged(callback: () => void): () => void;
+  /** Main asks to open a task's detail drawer. Returns an unsubscribe. */
+  onOpenTask(callback: (taskId: string) => void): () => void;
+  /** Main asks to start a new task (tray "New task"). Returns an unsubscribe. */
+  onNewTask(callback: () => void): () => void;
 }
+
+/** The main → renderer events of the API. */
+export type ApiEvents = Pick<TaskBoardApi, 'onDataChanged' | 'onOpenTask' | 'onNewTask'>;
 
 /**
  * Raw transport exposed by the preload as `window.taskboard`. The renderer wraps it into the
  * typed `window.api`. Calls resolve to a `CallResult` instead of rejecting, because
  * contextBridge drops the name and code of errors that cross it.
  */
-export interface TaskBoardBridge {
+export interface TaskBoardBridge extends ApiEvents {
   call(method: ApiMethod, args: unknown[]): Promise<CallResult>;
-  onDataChanged(callback: () => void): () => void;
 }
 
 /** Thrown in the renderer when a call fails in main. */
@@ -174,12 +214,17 @@ export class ApiError extends Error {
 /** Builds the grouped API object from a single `call(method, args)` transport. */
 export function buildApi(
   call: (method: ApiMethod, args: unknown[]) => Promise<unknown>,
-  onDataChanged: TaskBoardApi['onDataChanged'],
+  events: ApiEvents,
 ): TaskBoardApi {
   const api: Record<string, Record<string, (...args: unknown[]) => Promise<unknown>>> = {};
   for (const method of API_METHODS) {
     const [group, name] = method.split('.') as [string, string];
     (api[group] ??= {})[name] = (...args: unknown[]) => call(method, args);
   }
-  return { ...(api as unknown as Omit<TaskBoardApi, 'onDataChanged'>), onDataChanged };
+  return {
+    ...(api as unknown as Omit<TaskBoardApi, keyof ApiEvents>),
+    onDataChanged: events.onDataChanged,
+    onOpenTask: events.onOpenTask,
+    onNewTask: events.onNewTask,
+  };
 }

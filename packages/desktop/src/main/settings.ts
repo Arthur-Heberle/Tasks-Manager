@@ -1,7 +1,8 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Priority } from '@taskboard/core';
-import { DEFAULT_SETTINGS, SWITCHERS, THEMES, type Settings } from '../shared/api.js';
+import { DEFAULT_SETTINGS, SWITCHERS, THEMES, WIDGET_OPACITY_MIN, type Settings } from '../shared/api.js';
+import { isValidAccelerator } from '../shared/hotkey.js';
 
 const PRIORITIES: readonly Priority[] = ['low', 'med', 'high'];
 
@@ -77,15 +78,36 @@ function isValid(key: keyof Settings, value: unknown): boolean {
       return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 365;
     case 'visiblePriorities':
       return Array.isArray(value) && value.every((p) => (PRIORITIES as readonly unknown[]).includes(p));
+    case 'hotkey':
+      return isValidAccelerator(value);
+    case 'widgetEnabled':
+    case 'widgetShowDone':
+      return typeof value === 'boolean';
+    case 'widgetOpacity':
+      return typeof value === 'number' && value >= WIDGET_OPACITY_MIN && value <= 1;
+    case 'categoryFilter':
+      return (
+        Array.isArray(value) &&
+        value.length <= 200 &&
+        value.every((id) => typeof id === 'string' && id.length > 0 && id.length <= 64)
+      );
   }
 }
 
 function assign(settings: Settings, key: keyof Settings, value: unknown): void {
   const normalized =
-    key === 'visiblePriorities' ? PRIORITIES.filter((p) => (value as Priority[]).includes(p)) : value;
+    key === 'visiblePriorities'
+      ? PRIORITIES.filter((p) => (value as Priority[]).includes(p))
+      : key === 'categoryFilter'
+        ? [...new Set(value as string[])]
+        : value;
   (settings as unknown as Record<string, unknown>)[key] = normalized;
 }
 
 function clone(settings: Settings): Settings {
-  return { ...settings, visiblePriorities: [...settings.visiblePriorities] };
+  return {
+    ...settings,
+    visiblePriorities: [...settings.visiblePriorities],
+    categoryFilter: [...settings.categoryFilter],
+  };
 }

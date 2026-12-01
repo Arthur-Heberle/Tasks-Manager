@@ -5,6 +5,8 @@ interface SettingsContextValue {
   settings: Settings;
   loaded: boolean;
   update(patch: Partial<Settings>): Promise<void>;
+  /** Registers a new global hotkey. Rejects if it is invalid or taken (the old one stays). */
+  setHotkey(accelerator: string): Promise<void>;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -52,7 +54,16 @@ export function SettingsProvider({
     [api, onError],
   );
 
-  return <SettingsContext.Provider value={{ settings, loaded, update }}>{children}</SettingsContext.Provider>;
+  const setHotkey = useCallback(
+    async (accelerator: string) => {
+      setSettings(await api.app.setHotkey(accelerator));
+    },
+    [api],
+  );
+
+  return (
+    <SettingsContext.Provider value={{ settings, loaded, update, setHotkey }}>{children}</SettingsContext.Provider>
+  );
 }
 
 export function useSettings(): SettingsContextValue {

@@ -9,7 +9,8 @@ import {
   type Settings,
   type Snapshot,
 } from '../shared/api.js';
-import type { SettingsStore } from './settings.js';
+import { isValidAccelerator } from '../shared/hotkey.js';
+import { SettingsError, type SettingsStore } from './settings.js';
 
 export interface IpcDeps {
   board: TaskBoard;
@@ -18,8 +19,12 @@ export interface IpcDeps {
   exportJson: () => Promise<string | null>;
   /** Called after a mutating call succeeded. */
   onMutation: () => void;
-  /** Called after settings changed (e.g. to re-run auto-archive). */
-  onSettingsChanged?: (settings: Settings) => void;
+  /** Called after settings changed (e.g. to re-run auto-archive, open/close the widget). */
+  onSettingsChanged?: (settings: Settings, previous: Settings) => void;
+  /** Shows the main window and opens the task's detail drawer. */
+  openTask: (id: string) => void;
+  /** Registers `accelerator` as the global hotkey, replacing the old one. Throws if it is taken. */
+  registerHotkey: (accelerator: string) => void;
 }
 
 export type Handlers = {
@@ -47,6 +52,12 @@ export function snapshot(board: TaskBoard): Snapshot {
 
 export function createHandlers(deps: IpcDeps): Handlers {
   const { board, settings } = deps;
+  const changeSettings = (patch: Partial<Settings>): Settings => {
+    const previous = settings.get();
+    const next = settings.set(patch);
+    deps.onSettingsChanged?.(next, previous);
+    return next;
+  };
   return {
     'data.snapshot': () => snapshot(board),
 
@@ -74,11 +85,27 @@ export function createHandlers(deps: IpcDeps): Handlers {
 
     'app.getSettings': () => settings.get(),
     'app.setSettings': (patch) => {
-      const next = settings.set(patch);
-      deps.onSettingsChanged?.(next);
-      return next;
+      if (patch && typeof patch === 'object' && 'hotkey' in patch) {
+        throw new SettingsError('Change the hotkey with app.setHotkey');
+      }
+      return changeSettings(patch);
     },
     'app.exportJson': () => deps.exportJson(),
+    'app.toggleWidget': () => changeSettings({ widgetEnabled: !settings.get().widgetEnabled }).widgetEnabled,
+    'app.openTask': (id) => {
+      if (typeof id !== 'string' || !id) throw new SettingsError('openTask needs a task id');
+      deps.openTask(id);
+    },
+    'app.setHotkey': (accelerator) => {
+      if (!isValidAccelerator(accelerator)) {
+        throw new SettingsError(
+          `Invalid hotkey: ${JSON.stringify(accelerator)}. Use at least Ctrl, Alt or Win plus one key.`,
+        );
+      }
+      if (accelerator === settings.get().hotkey) return settings.get();
+      deps.registerHotkey(accelerator);
+      return changeSettings({ hotkey: accelerator });
+    },
   };
 }
 

@@ -40,8 +40,8 @@ function Providers({ api, views }: { api: TaskBoardApi; views: readonly ViewDefi
 function Shell({ api, views }: { api: TaskBoardApi; views: readonly ViewDefinition[] }) {
   const showToast = useToast();
   const { settings, loaded, update } = useSettings();
-  const { status, error, actions } = useTaskData();
-  const { filters, setSearch, openTaskId } = useViewState();
+  const { status, error, actions, categories } = useTaskData();
+  const { filters, setSearch, openTaskId, openTask, setCategories, requestQuickAdd } = useViewState();
   const view = findView(settings.lastView, views);
   const View = view.component;
   const searchRef = useRef<HTMLInputElement>(null);
@@ -62,6 +62,32 @@ function Shell({ api, views }: { api: TaskBoardApi; views: readonly ViewDefiniti
   }, []);
 
   const select = (id: string) => void update({ lastView: id });
+
+  // The category filter is saved, so it survives the window being re-created (low-RAM tray mode).
+  const filterRestored = useRef(false);
+  useEffect(() => {
+    if (filterRestored.current || !loaded || status !== 'ready') return;
+    filterRestored.current = true;
+    const known = new Set(categories.map((c) => c.id));
+    setCategories(settings.categoryFilter.filter((id) => known.has(id)));
+  }, [loaded, status, categories, settings.categoryFilter, setCategories]);
+  const filterKey = [...filters.categoryIds].join(',');
+  useEffect(() => {
+    if (!filterRestored.current || filterKey === settings.categoryFilter.join(',')) return;
+    void update({ categoryFilter: filterKey ? filterKey.split(',') : [] });
+  }, [filterKey]); // only the user changing the chips
+
+  // Main process: open a task (notification / widget click) or start a new one (tray).
+  const boardViewId = views.some((v) => v.id === 'board') ? 'board' : undefined;
+  useEffect(() => api.onOpenTask((id) => openTask(id)), [api, openTask]);
+  useEffect(
+    () =>
+      api.onNewTask(() => {
+        if (boardViewId && settings.lastView !== boardViewId) void update({ lastView: boardViewId });
+        requestQuickAdd();
+      }),
+    [api, boardViewId, settings.lastView, update, requestQuickAdd],
+  );
 
   const switcher = (
     <nav className={`switcher switcher--${settings.switcher}`} aria-label="Views">

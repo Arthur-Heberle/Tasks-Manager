@@ -103,6 +103,8 @@ describe('ipc', () => {
       exportJson: async () => 'C:\\out.json',
       onMutation,
       onSettingsChanged,
+      openTask: vi.fn(),
+      registerHotkey: vi.fn(),
     };
     const handlers = createHandlers(deps);
     const api = buildApi(
@@ -111,7 +113,7 @@ describe('ipc', () => {
         if (!r.ok) throw new ApiError(r.error);
         return r.value;
       },
-      () => () => {},
+      { onDataChanged: () => () => {}, onOpenTask: () => () => {}, onNewTask: () => () => {} },
     );
     return { api, deps, handlers, onMutation, onSettingsChanged };
   }
@@ -169,7 +171,7 @@ describe('ipc', () => {
     expect(await api.app.getSettings()).toEqual(DEFAULT_SETTINGS);
     const next = await api.app.setSettings({ switcher: 'sidebar' });
     expect(next.switcher).toBe('sidebar');
-    expect(onSettingsChanged).toHaveBeenCalledWith(next);
+    expect(onSettingsChanged).toHaveBeenCalledWith(next, DEFAULT_SETTINGS);
     expect(JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')).switcher).toBe('sidebar');
     expect(await api.app.exportJson()).toBe('C:\\out.json');
   });

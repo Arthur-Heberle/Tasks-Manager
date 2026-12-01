@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHandlers, dispatch, type IpcDeps } from '../../main/ipc.js';
-import { createSettingsStore } from '../../main/settings.js';
+import { SettingsError, createSettingsStore } from '../../main/settings.js';
 import { ApiError, buildApi, type TaskBoardApi } from '../../shared/api.js';
 
 export interface FakeApi {
@@ -12,6 +12,14 @@ export interface FakeApi {
   /** Simulates a write by another process (e.g. Claude via MCP) followed by the data-changed event. */
   external<T>(fn: (board: TaskBoard) => T): T;
   emitDataChanged(): void;
+  /** Simulates main asking the renderer to open a task / start a new one. */
+  emitOpenTask(id: string): void;
+  emitNewTask(): void;
+  /** Task ids passed to `app.openTask`, and hotkeys registered through `app.setHotkey`. */
+  openedTasks: string[];
+  registeredHotkeys: string[];
+  /** Makes `app.setHotkey` fail as if another app owned the combo. */
+  takenHotkeys: Set<string>;
   calls: string[];
   exported: string | null;
 }
@@ -24,11 +32,18 @@ export function createFakeApi(): FakeApi {
   const board = createServices(IN_MEMORY);
   const listeners = new Set<() => void>();
   const emitDataChanged = () => listeners.forEach((l) => l());
+  const openListeners = new Set<(id: string) => void>();
+  const newListeners = new Set<() => void>();
   const fake: FakeApi = {
     board,
     calls: [],
     exported: 'C:\\Users\\me\\Documents\\taskboard-export.json',
     emitDataChanged,
+    emitOpenTask: (id) => openListeners.forEach((l) => l(id)),
+    emitNewTask: () => newListeners.forEach((l) => l()),
+    openedTasks: [],
+    registeredHotkeys: [],
+    takenHotkeys: new Set(),
     external(fn) {
       const value = fn(board);
       emitDataChanged();
@@ -41,6 +56,11 @@ export function createFakeApi(): FakeApi {
     settings: createSettingsStore(join(mkdtempSync(join(tmpdir(), 'tb-ui-')), 'settings.json')),
     exportJson: async () => fake.exported,
     onMutation: () => queueMicrotask(emitDataChanged),
+    openTask: (id) => fake.openedTasks.push(id),
+    registerHotkey: (accelerator) => {
+      if (fake.takenHotkeys.has(accelerator)) throw new SettingsError(`${accelerator} is already used`);
+      fake.registeredHotkeys.push(accelerator);
+    },
   };
   const handlers = createHandlers(deps);
   fake.api = buildApi(
@@ -50,9 +70,19 @@ export function createFakeApi(): FakeApi {
       if (!result.ok) throw new ApiError(result.error);
       return result.value;
     },
-    (cb) => {
-      listeners.add(cb);
-      return () => listeners.delete(cb);
+    {
+      onDataChanged: (cb) => {
+        listeners.add(cb);
+        return () => listeners.delete(cb);
+      },
+      onOpenTask: (cb) => {
+        openListeners.add(cb);
+        return () => openListeners.delete(cb);
+      },
+      onNewTask: (cb) => {
+        newListeners.add(cb);
+        return () => newListeners.delete(cb);
+      },
     },
   );
   return fake;

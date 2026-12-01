@@ -98,6 +98,11 @@ export const t = {
     autoArchive: 'Archive done tasks after',
     days: 'days',
     priorities: 'Priority labels on cards',
+    hotkey: 'Show/hide hotkey',
+    hotkeyChange: 'Change',
+    hotkeyReset: 'Reset',
+    hotkeyRecording: 'Press the new keys… (Esc cancels)',
+    hotkeyNeedsModifier: 'Use Ctrl, Alt or Win plus one key.',
   },
 
   confirm: 'Confirm',

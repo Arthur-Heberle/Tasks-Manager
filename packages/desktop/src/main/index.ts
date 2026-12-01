@@ -1,29 +1,57 @@
 /**
- * Minimal Electron main for session 2: one window running the renderer against core.
- * Tray, hotkey, low-RAM mode, widget and reminders come in session 3. Closing the window quits.
+ * Electron main (desktop-shell): tray app with close-to-hide, low-RAM mode (the hidden main window
+ * is destroyed after a minute), global hotkey, start with Windows, single instance, and the
+ * IPC bridge to core.
  */
 import { createServices, defaultDbPath, type TaskBoard } from '@taskboard/core';
-import { BrowserWindow, app, dialog, ipcMain, nativeTheme, shell } from 'electron';
+import { BrowserWindow, Notification, app, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme } from 'electron';
 import { writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { IPC_CALL, IPC_DATA_CHANGED, type Settings } from '../shared/api.js';
+import { formatAccelerator } from '../shared/hotkey.js';
 import { archiveOldDone } from './auto-archive.js';
+import { HIDDEN_ARG, createAutoStart } from './autostart.js';
 import { startDataWatch, type DataWatch } from './data-watch.js';
+import { createHotkey, type Hotkey } from './hotkey.js';
 import { createHandlers, dispatch, type IpcDeps } from './ipc.js';
-import { createSettingsStore } from './settings.js';
+import { MainWindow } from './main-window.js';
+import { createSettingsStore, type SettingsStore } from './settings.js';
+import { createTray, type AppTray } from './tray.js';
+import { createWindowStateStore, type WindowStateStore } from './window-state.js';
 
 const HOUR_MS = 60 * 60 * 1000;
+const DESTROY_HIDDEN_AFTER_MS = 60 * 1000;
+const APP_ID = 'com.taskboard.app';
 
 /** `TASKBOARD_DB` points the app at another database (used in development and tests). */
+const customDb = !!process.env.TASKBOARD_DB;
 const dbPath = process.env.TASKBOARD_DB || defaultDbPath();
 
 let board: TaskBoard;
+let settings: SettingsStore;
+let windowState: WindowStateStore;
 let watch: DataWatch | undefined;
-let mainWindow: BrowserWindow | null = null;
+let mainWindow: MainWindow;
+let tray: AppTray | undefined;
+let hotkey: Hotkey | undefined;
+let quitting = false;
+
+function resource(name: string): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, name)
+    : fileURLToPath(new URL(`../../resources/${name}`, import.meta.url));
+}
 
 function emitDataChanged(): void {
   for (const win of BrowserWindow.getAllWindows()) win.webContents.send(IPC_DATA_CHANGED);
+}
+
+function notify(title: string, body: string, onClick?: () => void): void {
+  if (!Notification.isSupported()) return;
+  const n = new Notification({ title, body, icon: resource('icon.png') });
+  if (onClick) n.on('click', onClick);
+  n.show();
 }
 
 function runAutoArchive(days: number): void {
@@ -32,10 +60,6 @@ function runAutoArchive(days: number): void {
   } catch (err) {
     console.error('[taskboard] auto-archive failed:', err);
   }
-}
-
-function applyTheme(settings: Settings): void {
-  nativeTheme.themeSource = settings.theme;
 }
 
 function localDateStamp(d = new Date()): string {
@@ -49,67 +73,76 @@ async function exportJson(): Promise<string | null> {
     defaultPath: join(app.getPath('documents'), `taskboard-export-${localDateStamp()}.json`),
     filters: [{ name: 'JSON', extensions: ['json'] }],
   };
-  const result = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options);
+  const parent = mainWindow.window;
+  const result = parent ? await dialog.showSaveDialog(parent, options) : await dialog.showSaveDialog(options);
   if (result.canceled || !result.filePath) return null;
   await writeFile(result.filePath, JSON.stringify(board.exportJson(), null, 2), 'utf8');
   return result.filePath;
 }
 
-function createWindow(): void {
-  mainWindow = new BrowserWindow({
-    width: 1200,
-    height: 800,
-    minWidth: 720,
-    minHeight: 480,
-    show: false,
-    title: 'TaskBoard',
-    autoHideMenuBar: true,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#16171a' : '#f7f7f5',
-    webPreferences: {
-      preload: fileURLToPath(new URL('../preload/index.cjs', import.meta.url)),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  });
-  mainWindow.once('ready-to-show', () => mainWindow?.show());
-  mainWindow.on('closed', () => {
-    mainWindow = null;
-  });
-
-  // Links in markdown open in the default browser, never inside the app.
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
-    return { action: 'deny' };
-  });
-  mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (url !== mainWindow?.webContents.getURL()) {
-      event.preventDefault();
-      if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
-    }
-  });
-
+function loadRenderer(win: BrowserWindow, page: 'index' | 'widget'): void {
   const devUrl = process.env.ELECTRON_RENDERER_URL;
-  if (!app.isPackaged && devUrl) void mainWindow.loadURL(devUrl);
-  else void mainWindow.loadFile(fileURLToPath(new URL('../renderer/index.html', import.meta.url)));
+  if (!app.isPackaged && devUrl) void win.loadURL(page === 'index' ? devUrl : `${devUrl}/${page}.html`);
+  else void win.loadFile(fileURLToPath(new URL(`../renderer/${page}.html`, import.meta.url)));
 }
 
-app.whenReady().then(() => {
+function onFirstClose(): void {
+  if (windowState.get().closeHintShown) return;
+  windowState.update({ closeHintShown: true });
+  notify('TaskBoard is still running', 'It keeps running in the tray. Use Quit in the tray menu to exit.');
+}
+
+function applySettings(next: Settings, previous: Settings): void {
+  nativeTheme.themeSource = next.theme;
+  if (next.autoArchiveDays !== previous.autoArchiveDays) runAutoArchive(next.autoArchiveDays);
+  // How tasks look in other windows (e.g. priority labels) follows these settings.
+  if (next.visiblePriorities.join() !== previous.visiblePriorities.join()) watch?.notify();
+  tray?.refresh();
+}
+
+function quit(): void {
+  quitting = true;
+  app.quit();
+}
+
+function start(): void {
+  app.setAppUserModelId(app.isPackaged ? APP_ID : process.execPath);
   board = createServices(dbPath);
-  const settings = createSettingsStore(join(dirname(dbPath), 'settings.json'));
-  applyTheme(settings.get());
+  const dataDir = dirname(dbPath);
+  settings = createSettingsStore(join(dataDir, 'settings.json'));
+  windowState = createWindowStateStore(join(dataDir, 'window-state.json'));
+  nativeTheme.themeSource = settings.get().theme;
+
+  mainWindow = new MainWindow({
+    state: windowState,
+    preloadPath: fileURLToPath(new URL('../preload/index.cjs', import.meta.url)),
+    load: (win) => loadRenderer(win, 'index'),
+    destroyDelayMs: DESTROY_HIDDEN_AFTER_MS,
+    isQuitting: () => quitting,
+    onUserClose: onFirstClose,
+    onVisibilityChange: () => tray?.refresh(),
+  });
 
   watch = startDataWatch(() => board.getDataVersion(), emitDataChanged);
+
+  hotkey = createHotkey(globalShortcut, () => mainWindow.toggle());
+  const wanted = settings.get().hotkey;
+  if (!hotkey.trySet(wanted)) {
+    notify(
+      'Hotkey not available',
+      `${formatAccelerator(wanted)} is used by another app. Pick another one in TaskBoard settings.`,
+      () => mainWindow.show(),
+    );
+  }
 
   const deps: IpcDeps = {
     board,
     settings,
     exportJson,
     onMutation: () => watch?.notify(),
-    onSettingsChanged: (next) => {
-      applyTheme(next);
-      runAutoArchive(next.autoArchiveDays);
-    },
+    onSettingsChanged: applySettings,
+    openTask: (id) => mainWindow.openTask(id),
+    registerHotkey: (accelerator) => hotkey!.set(accelerator),
   };
   const handlers = createHandlers(deps);
   ipcMain.handle(IPC_CALL, (_event, method: unknown, args: unknown) => dispatch(deps, handlers, method, args));
@@ -117,12 +150,45 @@ app.whenReady().then(() => {
   runAutoArchive(settings.get().autoArchiveDays);
   setInterval(() => runAutoArchive(settings.get().autoArchiveDays), HOUR_MS);
 
-  createWindow();
-});
+  const autoStart = createAutoStart(app, windowState, app.isPackaged && !customDb);
+  tray = createTray(nativeImage.createFromPath(resource('tray.png')), {
+    isWindowVisible: () => mainWindow.isVisible(),
+    toggleWindow: () => mainWindow.toggleVisible(),
+    newTask: () => mainWindow.newTask(),
+    isWidgetOn: () => settings.get().widgetEnabled,
+    toggleWidget: () => {
+      const previous = settings.get();
+      applySettings(settings.set({ widgetEnabled: !previous.widgetEnabled }), previous);
+    },
+    autoStart,
+    quit,
+  });
 
-app.on('window-all-closed', () => app.quit());
+  if (!process.argv.includes(HIDDEN_ARG)) mainWindow.show();
+}
 
-app.on('will-quit', () => {
-  watch?.stop();
-  board?.close();
-});
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  // A second launch (e.g. from the Start menu) shows the running app instead.
+  app.on('second-instance', () => {
+    if (app.isReady()) mainWindow.show();
+  });
+
+  app.whenReady().then(start);
+
+  // Closing windows never quits: the app lives in the tray until Quit.
+  app.on('window-all-closed', () => {});
+
+  app.on('before-quit', () => {
+    quitting = true;
+    mainWindow?.destroy(); // saves its bounds
+  });
+
+  app.on('will-quit', () => {
+    hotkey?.dispose();
+    tray?.destroy();
+    watch?.stop();
+    board?.close();
+  });
+}
