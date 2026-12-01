@@ -52,6 +52,9 @@ actions), which was agreed with the user and added to the domains + IPC contract
 - **Click** a task to expand it in place: due date, category, milestone, priority, description (markdown),
   the [subtask](subtasks.md) checklist (tick, edit notes) and "Open details" (the detail drawer).
   Click a milestone to edit it (title, date, category, description, delete). "New milestone" creates one.
+- **Add a task**: "New task", or double-click an empty day on the timeline (that day is pre-filled). The dialog
+  asks title, due date (required, default today), category (default: the selected Roadmap chip when exactly one
+  is selected, else Tasks), priority, milestone and description. New tasks go to To do.
 - **Drag** an item along the axis to change its date. It snaps to whole days and keeps the time of day.
 - **Select**: Ctrl+click toggles an item; Shift+click selects the range in date order from the last
   clicked item (Ctrl+Shift adds the range). Tasks and milestones can be mixed. Esc clears.

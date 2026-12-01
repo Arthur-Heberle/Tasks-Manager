@@ -17,15 +17,17 @@ import { Checkbox } from '../shared/Checkbox.js';
 import { formatDay, isOverdue } from '../shared/dates.js';
 import { useConfirm } from '../shared/Dialog.js';
 import { FilterChips } from '../shared/FilterChips.js';
-import { filterTasks } from '../shared/filters.js';
+import { filterTasks, quickAddCategoryId } from '../shared/filters.js';
+import { dateInputFromIso } from '../shared/dates.js';
 import { Icon } from '../shared/Icon.js';
 import { MarkdownView } from '../shared/Markdown.js';
 import { SubtasksPanel } from '../shared/SubtasksPanel.js';
 import { useTaskData } from '../useTaskData.js';
 import { useViewState } from '../viewState.js';
 import { MilestoneDialog } from './MilestoneDialog.js';
+import { TaskDialog } from './TaskDialog.js';
 import { EMPTY_SELECTION, clickSelection, pruneSelection, type Selection } from './selection.js';
-import { PX_PER_DAY, daysFromDelta, packRows, ticks, totalWidth, visibleRange, xOf } from './timeline.js';
+import { PX_PER_DAY, addDays, daysFromDelta, packRows, ticks, totalWidth, visibleRange, xOf } from './timeline.js';
 
 const TASK_WIDTH = 190;
 const TASK_ROW = 38;
@@ -115,6 +117,8 @@ export function RoadmapView() {
   const [selection, setSelection] = useState<Selection>(EMPTY_SELECTION);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ milestone?: Milestone } | null>(null);
+  /** New-task dialog; `date` is the double-clicked day (local yyyy-mm-dd). */
+  const [taskDialog, setTaskDialog] = useState<{ date?: string } | null>(null);
   useEffect(() => {
     const visible = new Set(order);
     setSelection((s) => pruneSelection(s, visible));
@@ -152,7 +156,7 @@ export function RoadmapView() {
   // Esc clears the selection (then collapses); Delete archives the selection. Not while typing or in a dialog.
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {});
   keyHandler.current = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || openTaskId || dialog || document.querySelector('.modal')) return;
+    if (e.defaultPrevented || openTaskId || dialog || taskDialog || document.querySelector('.modal')) return;
     const el = e.target as HTMLElement | null;
     if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
     if (e.key === 'Escape') {
@@ -259,6 +263,9 @@ export function RoadmapView() {
           <button className="btn btn--ghost btn--sm" onClick={() => scrollToToday(true)}>
             {t.roadmap.today}
           </button>
+          <button className="btn btn--sm" onClick={() => setTaskDialog({})}>
+            <Icon name="plus" size={13} /> {t.roadmap.newTask}
+          </button>
           <button
             className="btn btn--primary btn--sm"
             onClick={() => setDialog({})}
@@ -285,7 +292,17 @@ export function RoadmapView() {
       ) : (
         <DndContext sensors={sensors} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} onDragCancel={() => setDrag(null)}>
           <div className="roadmap" ref={scroller} role="region" aria-label={t.roadmap.label}>
-            <div className="roadmap__canvas" style={{ width, height }}>
+            <div
+              className="roadmap__canvas"
+              style={{ width, height }}
+              onDoubleClick={(e) => {
+                // Only empty timeline space: not a task, milestone or the axis labels.
+                if ((e.target as HTMLElement).closest('.rm-task, .rm-milestone')) return;
+                const left = e.currentTarget.getBoundingClientRect().left;
+                const day = addDays(range.start, Math.floor((e.clientX - left) / PX_PER_DAY[zoom]));
+                setTaskDialog({ date: dateInputFromIso(day.toISOString()) });
+              }}
+            >
               <div className="roadmap__axis" style={{ width, height: AXIS_HEIGHT }}>
                 {axis.map((tick) => (
                   <span
@@ -347,6 +364,13 @@ export function RoadmapView() {
       )}
       <p className="roadmap__hint muted">{t.roadmap.hint}</p>
 
+      {taskDialog && (
+        <TaskDialog
+          date={taskDialog.date}
+          defaultCategoryId={quickAddCategoryId(categoryIds, categories)}
+          onClose={() => setTaskDialog(null)}
+        />
+      )}
       {dialog && (
         <MilestoneDialog
           milestone={dialog.milestone}

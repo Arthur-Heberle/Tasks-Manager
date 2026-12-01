@@ -13,6 +13,7 @@ import { IPC_CALL, IPC_DATA_CHANGED, type Settings } from '../shared/api.js';
 import { formatAccelerator } from '../shared/hotkey.js';
 import { archiveOldDone } from './auto-archive.js';
 import { HIDDEN_ARG, createAutoStart } from './autostart.js';
+import { createLinuxLoginItems } from './autostart-linux.js';
 import { startDataWatch, type DataWatch } from './data-watch.js';
 import { createHotkey, type Hotkey } from './hotkey.js';
 import { createHandlers, dispatch, type IpcDeps } from './ipc.js';
@@ -27,6 +28,7 @@ import { createWindowStateStore, type WindowStateStore } from './window-state.js
 const HOUR_MS = 60 * 60 * 1000;
 const DESTROY_HIDDEN_AFTER_MS = 60 * 1000;
 const APP_ID = 'com.taskboard.app';
+const IS_WINDOWS = process.platform === 'win32';
 
 /** `TASKBOARD_DB` points the app at another database (used in development and tests). */
 const customDb = !!process.env.TASKBOARD_DB;
@@ -126,7 +128,8 @@ function quit(): void {
 }
 
 function start(): void {
-  app.setAppUserModelId(app.isPackaged ? APP_ID : process.execPath);
+  // Windows ties notifications and the taskbar to this ID (Linux has no equivalent).
+  if (IS_WINDOWS) app.setAppUserModelId(app.isPackaged ? APP_ID : process.execPath);
   board = createServices(dbPath);
   const dataDir = dirname(dbPath);
   settings = createSettingsStore(join(dataDir, 'settings.json'));
@@ -160,7 +163,9 @@ function start(): void {
     onDesktopModeFailed: () =>
       notify(
         'Widget is on top instead',
-        "Windows didn't let TaskBoard put the widget on the desktop, so it floats on top for now.",
+        IS_WINDOWS
+          ? "Windows didn't let TaskBoard put the widget on the desktop, so it floats on top for now."
+          : "Your desktop doesn't let apps sit on the desktop (e.g. on Wayland), so the widget floats on top.",
       ),
   });
 
@@ -220,7 +225,10 @@ function start(): void {
   runAutoArchive(settings.get().autoArchiveDays);
   setInterval(() => runAutoArchive(settings.get().autoArchiveDays), HOUR_MS);
 
-  const autoStart = createAutoStart(app, windowState, app.isPackaged && !customDb);
+  // Linux: Electron has no login items there, so use an XDG autostart entry. An AppImage must be
+  // started through $APPIMAGE (its mounted path changes on every run).
+  const loginItems = IS_WINDOWS ? app : createLinuxLoginItems(process.env.APPIMAGE || process.execPath);
+  const autoStart = createAutoStart(loginItems, windowState, app.isPackaged && !customDb);
   tray = createTray(nativeImage.createFromPath(resource('tray.png')), {
     isWindowVisible: () => mainWindow.isVisible(),
     toggleWindow: () => mainWindow.toggleVisible(),
@@ -252,10 +260,15 @@ function start(): void {
 }
 
 // Chromium's own data (caches, single-instance lock) lives in `userData`. The installed app uses
-// %APPDATA%\TaskBoard (removed by the uninstaller). Dev runs and runs on another DB get their own folder,
+// %APPDATA%\TaskBoard on Windows (removed by the uninstaller) and ~/TaskBoard/electron-data on Linux, so all
+// of TaskBoard's data stays in one folder. Dev runs and runs on another DB get their own folder,
 // so they never touch the installed app's data or block its single-instance lock.
 if (customDb) app.setPath('userData', join(dirname(dbPath), 'electron-data'));
 else if (!app.isPackaged) app.setPath('userData', join(app.getPath('appData'), 'TaskBoard-dev'));
+else if (!IS_WINDOWS) app.setPath('userData', join(dirname(dbPath), 'electron-data'));
+
+// Wayland: global shortcuts only work through the desktop portal (recent GNOME / KDE). Must run before ready.
+if (process.platform === 'linux') app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal');
 
 // Software rendering: the GPU process costs ~50 MB even while only the tray is alive, which breaks the
 // 60–80 MB tray target. A board doesn't need GPU compositing. Must run before the app is ready.

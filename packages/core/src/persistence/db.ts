@@ -9,9 +9,17 @@ export type Db = Database.Database;
 
 export const IN_MEMORY = ':memory:';
 
-/** `%APPDATA%\TaskBoard` (falls back to the home folder outside Windows). */
-export function defaultDataDir(): string {
-  return join(process.env.APPDATA ?? homedir(), 'TaskBoard');
+/**
+ * Where TaskBoard keeps its data: `%APPDATA%\TaskBoard` on Windows, `~/TaskBoard` on Linux.
+ * The arguments exist for tests.
+ */
+export function defaultDataDir(
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+  home: string = homedir(),
+): string {
+  if (platform === 'win32') return join(env.APPDATA ?? home, 'TaskBoard');
+  return join(home, 'TaskBoard');
 }
 
 export function defaultDbPath(): string {

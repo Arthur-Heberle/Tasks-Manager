@@ -9,7 +9,7 @@ import { createServices } from '../index.js';
 import { buildServices } from '../services.js';
 import { pureReminderSuite, serviceSuite } from '../testing/service-suite.js';
 import { backupIfNeeded } from './backup.js';
-import { IN_MEMORY, getDataVersion, openDatabase, sqliteTransactor } from './db.js';
+import { IN_MEMORY, defaultDataDir, getDataVersion, openDatabase, sqliteTransactor } from './db.js';
 import { createRepositories } from './index.js';
 import { schemaVersion } from './migrations/index.js';
 import { migration001Initial } from './migrations/001-initial.js';
@@ -262,4 +262,16 @@ describe('persistence (file database)', () => {
     },
     60_000,
   );
+});
+
+describe('defaultDataDir', () => {
+  it('is %APPDATA%\TaskBoard on Windows', () => {
+    expect(defaultDataDir('win32', { APPDATA: 'C:\Users\me\AppData\Roaming' }, 'C:\Users\me')).toBe(
+      join('C:\Users\me\AppData\Roaming', 'TaskBoard'),
+    );
+  });
+
+  it('is ~/TaskBoard on Linux, even when APPDATA is set', () => {
+    expect(defaultDataDir('linux', { APPDATA: '/somewhere' }, '/home/me')).toBe(join('/home/me', 'TaskBoard'));
+  });
 });

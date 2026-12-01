@@ -1,9 +1,9 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../../app/App.js';
 import { createFakeApi, type FakeApi } from '../../test/fakeApi.js';
-import { dueFromDateInput } from '../shared/dates.js';
+import { dateInputFromIso, dueFromDateInput } from '../shared/dates.js';
 import { EMPTY_SELECTION, clickSelection, pruneSelection } from './selection.js';
 import { PX_PER_DAY, addDays, daysBetween, daysFromDelta, packRows, ticks, visibleRange, xOf } from './timeline.js';
 
@@ -204,6 +204,47 @@ describe('Roadmap view', () => {
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(2));
     await userEvent.click(screen.getAllByRole('button', { name: 'Delete' }).at(-1)!);
     await waitFor(() => expect(fake.board.milestones.list()).toEqual([]));
+  });
+
+  it('New task creates a dated task with the filtered category, milestone and priority', async () => {
+    const study = fake.board.categories.findByName('Study')!;
+    const m = fake.board.milestones.create({ title: 'Finals', date: inDays(30) });
+    render(<App api={fake.api} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Study', pressed: false }));
+    await userEvent.click(screen.getByRole('button', { name: 'New task' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New task' });
+    expect(within(dialog).getByRole('combobox', { name: 'Category' })).toHaveValue(study.id);
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Read paper');
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Priority' }), 'high');
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Milestone' }), m.id);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add task' }));
+
+    await waitFor(() => expect(fake.board.tasks.list()).toHaveLength(1));
+    expect(fake.board.tasks.list()[0]).toMatchObject({
+      title: 'Read paper',
+      categoryId: study.id,
+      priority: 'high',
+      milestoneId: m.id,
+      dueAt: dueFromDateInput(dateInputFromIso(new Date().toISOString())),
+    });
+    expect(await chip('Read paper')).toBeInTheDocument();
+  });
+
+  it('double-clicking an empty day opens New task with that day; double-clicking an item does not', async () => {
+    fake.board.tasks.create({ title: 'Existing', dueAt: inDays(1) });
+    const { container } = render(<App api={fake.api} />);
+    await userEvent.dblClick(await chip('Existing'));
+    expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull();
+
+    const canvas = container.querySelector('.roadmap__canvas') as HTMLElement;
+    fireEvent.doubleClick(canvas, { clientX: 0 });
+    const dialog = await screen.findByRole('dialog', { name: 'New task' });
+    const day = (within(dialog).getByLabelText('Due date') as HTMLInputElement).value;
+    expect(day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(day < dateInputFromIso(new Date().toISOString())).toBe(true); // the first visible day is in the past
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Planned');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add task' }));
+    await waitFor(() => expect(fake.board.tasks.list().find((x) => x.title === 'Planned')?.dueAt).toBe(dueFromDateInput(day)));
   });
 
   it('reacts live when Claude adds a dated task', async () => {
