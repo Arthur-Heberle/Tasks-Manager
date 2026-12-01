@@ -78,7 +78,7 @@ packages/
 
 ## Shared data and processes
 
-- One SQLite file: `%APPDATA%\TaskBoard\tasks.db` (WAL mode).
+- One SQLite file: `%APPDATA%\TaskBoard\tasks.db` on Windows, `~/TaskBoard/tasks.db` on Linux (WAL mode).
 - The **desktop app** and the **MCP server** are separate processes that open the same file.
   Claude Code starts the MCP server on demand, so it works even when the desktop app is
   closed.

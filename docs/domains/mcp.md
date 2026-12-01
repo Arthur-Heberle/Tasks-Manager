@@ -111,6 +111,20 @@ args = ['C:\Users\<you>\AppData\Local\Programs\taskboard\resources\app.asar\out\
 env = { ELECTRON_RUN_AS_NODE = "1" }
 ```
 
+#### Linux
+Same server, run by the Linux app's own executable (`ELECTRON_RUN_AS_NODE=1`). It uses `~/TaskBoard/tasks.db`.
+- **.deb** (Ubuntu, Mint): command `/opt/TaskBoard/taskboard`, args `/opt/TaskBoard/resources/app.asar/out/main/mcp.js`.
+  ```bash
+  claude mcp add --scope user taskboard -e ELECTRON_RUN_AS_NODE=1 -- /opt/TaskBoard/taskboard /opt/TaskBoard/resources/app.asar/out/main/mcp.js
+  ```
+- **AppImage** (Arch, any distro): its files are mounted at a new path on every run, so extract it once to a fixed
+  folder and register that copy (re-extract after an update):
+  ```bash
+  cd ~/Applications && ./TaskBoard-<version>.AppImage --appimage-extract && rm -rf taskboard-app && mv squashfs-root taskboard-app
+  claude mcp add --scope user taskboard -e ELECTRON_RUN_AS_NODE=1 -- ~/Applications/taskboard-app/taskboard ~/Applications/taskboard-app/resources/app.asar/out/main/mcp.js
+  ```
+The JSON/TOML configs above work the same with these paths.
+
 The approval rules in "Permissions" are Claude Code settings. Other agents have their own approval settings, and
 the tools' `readOnlyHint`/`destructiveHint` annotations help them decide.
 
@@ -120,7 +134,7 @@ Build first (`npm run build` at the repo root), then:
 claude mcp add --scope user taskboard -- node "C:\Users\Arthur Heberle\projects\TODOs\packages\mcp\dist\index.js"
 ```
 
-The server uses `%APPDATA%\TaskBoard\tasks.db`. For testing, the env var `TASKBOARD_DB_PATH`
+The server uses `%APPDATA%\TaskBoard\tasks.db` (Linux: `~/TaskBoard/tasks.db`). For testing, the env var `TASKBOARD_DB_PATH`
 points it at another file.
 
 ## Depends on

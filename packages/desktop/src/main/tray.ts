@@ -1,5 +1,8 @@
 import { Menu, Tray, type NativeImage } from 'electron';
 
+/** Windows calls it "Start with Windows"; Linux desktops call it starting at login. */
+const AUTOSTART_LABEL = process.platform === 'win32' ? 'Start with Windows' : 'Start at login';
+
 export interface TrayActions {
   isWindowVisible(): boolean;
   toggleWindow(): void;
@@ -39,7 +42,7 @@ export function createTray(icon: NativeImage, actions: TrayActions): AppTray {
         { type: 'separator' },
         { label: 'Widget', type: 'checkbox', checked: actions.isWidgetOn(), click: () => actions.toggleWidget() },
         {
-          label: actions.autoStart.available ? 'Start with Windows' : 'Start with Windows (installed app only)',
+          label: actions.autoStart.available ? AUTOSTART_LABEL : `${AUTOSTART_LABEL} (installed app only)`,
           type: 'checkbox',
           enabled: actions.autoStart.available,
           checked: actions.autoStart.isEnabled(),

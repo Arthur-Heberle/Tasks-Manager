@@ -1,4 +1,4 @@
-# Windows installer (session 4). Build with `npm run dist:desktop` from the repo root.
+# Windows installer (`npm run dist:desktop`) and Linux AppImage + .deb (`npm run dist:desktop:linux`, on Linux or CI).
 appId: com.taskboard.app # must match app.setAppUserModelId in src/main/index.ts
 productName: TaskBoard
 extraMetadata:
@@ -9,8 +9,8 @@ directories:
 files:
   - out/**
   - package.json
-  # better-sqlite3 ships prebuilds for every platform: keep only Windows x64.
-  - '!**/node_modules/better-sqlite3/prebuilds/{darwin,linux,linuxmusl,win32-arm64}*'
+  # better-sqlite3 ships prebuilds for every platform: keep only x64 Windows / Linux (see win.files, linux.files).
+  - '!**/node_modules/better-sqlite3/prebuilds/{darwin,linuxmusl,linux-arm64,win32-arm64}*'
 extraResources:
   - from: resources
     to: .
@@ -21,6 +21,8 @@ asarUnpack:
 npmRebuild: false
 nodeGypRebuild: false
 win:
+  files:
+    - '!**/node_modules/better-sqlite3/prebuilds/linux-x64*'
   target:
     - target: nsis
       arch: [x64]
@@ -34,8 +36,39 @@ nsis:
   # Removes %APPDATA%\TaskBoard (tasks, settings, backups) on uninstall, not on update.
   deleteAppDataOnUninstall: true
   artifactName: TaskBoard-Setup-${version}.exe
-# In-app updates (electron-updater) read latest.yml from the GitHub Releases of this public repo.
-# `npm run release` uploads the installer, its blockmap and latest.yml to a release named v<version>.
+linux:
+  files:
+    - '!**/node_modules/better-sqlite3/prebuilds/win32-x64*'
+  # AppImage runs on any distro (Arch…); .deb installs on Ubuntu / Mint to /opt/TaskBoard.
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+  executableName: taskboard
+  icon: resources/icon.png
+  category: Office
+  synopsis: Kanban board for your tasks
+  maintainer: Arthur Heberle (https://github.com/Arthur-Heberle)
+  artifactName: TaskBoard-${version}.${ext}
+  # The window's WM_CLASS / app_id matches taskboard.desktop, so docks and taskbars show the right icon.
+  syncDesktopName: true
+deb:
+  # Tray icon (AppIndicator) and notifications. Uninstalling keeps ~/TaskBoard (your tasks).
+  depends:
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0
+    - libuuid1
+    - libsecret-1-0
+    - libayatana-appindicator3-1 | libappindicator3-1
+# In-app updates (electron-updater) read latest.yml (Windows) and latest-linux.yml (AppImage, .deb) from the GitHub Releases of this public repo.
+# `npm run release` uploads the installer, its blockmap and latest.yml to a release named v<version>; then the
+# GitHub Actions workflow .github/workflows/build.yml adds the Linux files to that release.
 publish:
   provider: github
   owner: Arthur-Heberle

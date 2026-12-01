@@ -6,14 +6,16 @@ between UI and core services.
 
 ## Responsibilities
 - Create the main window (board-ui) and the widget window.
-- **Tray icon** menu: Show/Hide, New task, Widget on/off, Start with Windows (toggle), Quit.
+- **Tray icon** menu: Show/Hide, New task, Widget on/off, Start with Windows / Start at login (toggle), Quit.
 - **Close = hide** to tray. **Quit** exits the process completely.
 - **Low-RAM tray mode:** when the main window is hidden, it is **destroyed** (not just hidden)
   to free memory (target about 60–80 MB in the tray). Showing it again (hotkey or tray) re-creates
   it, which takes about 0.5 s. Window size/position and the last open view are saved and restored.
   The widget window is only alive while the widget is turned on.
 - **Global hotkey** (default `Ctrl+Alt+Space`, configurable) toggles the main window.
-- **Start with Windows** via `app.setLoginItemSettings`, starting hidden in the tray.
+- **Start with Windows** via `app.setLoginItemSettings`, starting hidden in the tray. On Linux ("Start at login")
+  Electron has no login items, so `autostart-linux.ts` writes `~/.config/autostart/taskboard.desktop`
+  (`Exec` = `$APPIMAGE` for an AppImage, else the executable, plus `--hidden`).
 - Single-instance lock (a second launch focuses the existing window).
 - Run the reminders runner and show notifications.
 - Poll `PRAGMA data_version` about every 2 s and push a `data-changed` event to renderers.
@@ -63,7 +65,7 @@ in main on startup, then every hour, and whenever settings change. It only runs 
 - `window-state.json` next to the DB holds main-only state (main/widget bounds, `closeHintShown`,
   `autoStartInitialized`). It is not part of the IPC contract.
 - Start with Windows is only managed for the installed app (`app.isPackaged` and no `TASKBOARD_DB`),
-  so dev and test runs never touch the real Windows startup list. The tray item is disabled otherwise.
+  so dev and test runs never touch the real startup list. The tray item is disabled otherwise.
 - App user model id: `com.taskboard.app` when packaged (session 4: use the same `appId` in
   electron-builder), `process.execPath` in development.
 - Placeholder icons in `packages/desktop/resources/` (`icon.png`, `tray.png`, `tray@2x.png`), shipped as
@@ -82,7 +84,8 @@ in main on startup, then every hour, and whenever settings change. It only runs 
   (see [mcp](mcp.md)).
 - `deleteAppDataOnUninstall: true`: uninstall removes `%APPDATA%\TaskBoard`. Updates and reinstalls pass
   `--updated` and keep it.
-- Electron `userData` is `%APPDATA%\TaskBoard` for the installed app (`productName`). With `TASKBOARD_DB` set it's
+- Electron `userData` is `%APPDATA%\TaskBoard` for the installed app (`productName`); on Linux it's
+  `~/TaskBoard/electron-data` (set in `index.ts`, so all data is in `~/TaskBoard`). With `TASKBOARD_DB` set it's
   `<db folder>\electron-data`, and in dev it's `%APPDATA%\TaskBoard-dev`. Test runs therefore never share the
   installed app's Chromium data or its single-instance lock.
 
@@ -116,6 +119,13 @@ in main on startup, then every hour, and whenever settings change. It only runs 
   owner window is gone, and re-creates the widget if Windows destroyed it. Display changes need nothing extra,
   because it stays a top-level window.
 - If attaching fails, the widget runs `always-on-top` for the rest of the run and one notification says so.
+- **Linux** (`desktop-attach-linux.ts`): on X11 the widget is created with `type: 'desktop'`
+  (`_NET_WM_WINDOW_TYPE_DESKTOP`), so the window manager keeps it on the desktop layer; no attach or watch. On Wayland
+  apps can't do this, so it falls back to always-on-top with the same one-time notification.
+- **Linux packaging**: `npm run dist:desktop:linux` (on Linux/WSL) builds `TaskBoard-<version>.AppImage` and `.deb`
+  (installs to `/opt/TaskBoard`, executable `taskboard`). On release, `.github/workflows/build.yml` builds them on
+  `ubuntu-latest` and uploads them plus `latest-linux.yml` (in-app updates for both) to the GitHub release that
+  `npm run release` created. Global hotkey on Wayland uses Chromium's `GlobalShortcutsPortal` feature.
 - On-desktop windows use `skipTaskbar: true` and `alwaysOnTop: false`.
 - Widget bounds are saved as **content bounds**, and re-applied with `setContentBounds` right after the window is
   created. At 150% scaling the constructor grows a frameless resizable window by 2–4 px, so the widget used to get

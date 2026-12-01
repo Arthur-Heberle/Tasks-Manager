@@ -4,12 +4,12 @@
 Store everything in a local SQLite database shared by the desktop app and the MCP server.
 
 ## Responsibilities
-- Open/create the DB at `%APPDATA%\TaskBoard\tasks.db`, in WAL mode with `busy_timeout`.
+- Open/create the DB at `%APPDATA%\TaskBoard\tasks.db` (Windows) or `~/TaskBoard/tasks.db` (Linux) (`defaultDataDir`), in WAL mode with `busy_timeout`.
 - Run versioned migrations on open.
 - Implement repository interfaces: `TaskRepository`, `CategoryRepository`,
   `NoteRepository`, plus reminder sent-state.
 - Daily automatic backup: on the first DB open of each day (desktop app or MCP), copy the DB to
-  `%APPDATA%\TaskBoard\backups\` and keep the last 7 backups.
+  `<data folder>/backups/` and keep the last 7 backups.
 - JSON export of all data (export only, no import). Triggered from the desktop app.
 - Expose a change signal (`PRAGMA data_version`) so the desktop app can detect writes made by
   other processes.
@@ -42,7 +42,7 @@ At most one category has `is_default = 1` (the permanent **Tasks** category, see
 
 ## Notes
 - `better-sqlite3` is a native module. Version 13.x is a **Node-API** addon that ships one prebuilt
-  binary per platform (`prebuilds/win32-x64.node`) for every Node/Electron version. Session 2
+  binary per platform (`prebuilds/win32-x64.node`, `prebuilds/linux-x64.node`) for every Node/Electron version. Session 2
   verified that it loads in Electron 45.5.0 (ABI 150) with **no rebuild**. Packaging (session 4) must
   still check that the installer includes the `.node` file outside the asar archive.
 

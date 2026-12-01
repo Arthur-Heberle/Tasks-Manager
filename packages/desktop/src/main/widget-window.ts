@@ -1,6 +1,7 @@
 import { BrowserWindow, nativeTheme, screen } from 'electron';
 import type { WidgetMode } from '../shared/api.js';
 import { attachToDesktop, isAttached, sendToBottom } from './desktop-attach.js';
+import { linuxDesktopTypeSupported } from './desktop-attach-linux.js';
 import { defaultWidgetBounds, visibleBounds, type WindowStateStore } from './window-state.js';
 
 export interface WidgetWindowOptions {
@@ -17,12 +18,14 @@ export interface WidgetWindowOptions {
 const SAVE_DELAY_MS = 400;
 /** How often on-desktop mode checks that its owner (Explorer's desktop window) still exists. */
 const WATCH_MS = 3000;
+const IS_LINUX = process.platform === 'linux';
 
 /**
  * The widget window, in one of two modes:
  * - `always-on-top`: floats above other windows;
  * - `on-desktop`: owned by the desktop window, so it sits behind app windows and survives Win+D
- *   (see desktop-attach.ts). It goes back to the bottom whenever it loses focus.
+ *   (see desktop-attach.ts). It goes back to the bottom whenever it loses focus. On Linux it is an X11
+ *   desktop-type window instead (see desktop-attach-linux.ts); on Wayland it falls back to always-on-top.
  * Frameless, resizable, kept off the taskbar. Alive only while the widget is on: `close()` destroys it.
  * Bounds are remembered and shared by both modes.
  */
@@ -85,7 +88,10 @@ export class WidgetWindow {
       this.opts.state.get().widget,
       screen.getAllDisplays().map((d) => d.workArea),
     );
+    // Linux without X11 (Wayland) can't keep a window on the desktop: float on top and say so once.
+    if (IS_LINUX && this.onDesktop && !linuxDesktopTypeSupported()) this.markDesktopFailed();
     const onDesktop = this.onDesktop;
+    const linuxDesktop = IS_LINUX && onDesktop;
     const bounds = saved ?? defaultWidgetBounds(primary, onDesktop ? 'on-desktop' : 'always-on-top');
     const win = new BrowserWindow({
       ...bounds,
@@ -100,6 +106,8 @@ export class WidgetWindow {
       minimizable: false,
       fullscreenable: false,
       alwaysOnTop: !onDesktop,
+      // X11: the window manager keeps a desktop-type window below app windows, on the desktop.
+      ...(linuxDesktop ? { type: 'desktop' } : {}),
       skipTaskbar: true,
       show: false,
       title: 'TaskBoard widget',
@@ -115,7 +123,9 @@ export class WidgetWindow {
     // The constructor grows a frameless resizable window by a few pixels at fractional scaling: put it back.
     win.setContentBounds(bounds);
     win.setOpacity(this.opacity);
-    if (onDesktop) {
+    if (linuxDesktop) {
+      win.once('ready-to-show', () => win.showInactive());
+    } else if (onDesktop) {
       win.once('ready-to-show', () => {
         if (win.isDestroyed()) return;
         win.showInactive();
@@ -160,10 +170,15 @@ export class WidgetWindow {
   }
 
   private fallBackToOnTop(win: BrowserWindow): void {
-    const first = !this.desktopFailed;
-    this.desktopFailed = true;
+    this.markDesktopFailed();
     this.stopWatch();
     win.setAlwaysOnTop(true, 'floating');
+  }
+
+  /** Desktop mode is unavailable for the rest of this run. Tells the user the first time. */
+  private markDesktopFailed(): void {
+    const first = !this.desktopFailed;
+    this.desktopFailed = true;
     if (first) this.opts.onDesktopModeFailed();
   }
 

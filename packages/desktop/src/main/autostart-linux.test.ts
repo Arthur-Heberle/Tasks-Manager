@@ -57,3 +57,14 @@ describe('start at login (Linux)', () => {
     expect(existsSync(file)).toBe(true);
   });
 });
+
+describe('on-desktop widget (Linux)', () => {
+  it('uses the X11 desktop window type only on X11 sessions', async () => {
+    const { linuxDesktopTypeSupported } = await import('./desktop-attach-linux.js');
+    expect(linuxDesktopTypeSupported({ XDG_SESSION_TYPE: 'x11' })).toBe(true);
+    expect(linuxDesktopTypeSupported({ XDG_SESSION_TYPE: 'wayland', DISPLAY: ':0' })).toBe(false);
+    expect(linuxDesktopTypeSupported({ DISPLAY: ':0' })).toBe(true);
+    expect(linuxDesktopTypeSupported({ DISPLAY: ':0', WAYLAND_DISPLAY: 'wayland-0' })).toBe(false);
+    expect(linuxDesktopTypeSupported({})).toBe(false);
+  });
+});

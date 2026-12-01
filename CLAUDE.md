@@ -1,6 +1,6 @@
 # Tasks-Manager
 
-A personal Windows desktop app for managing tasks and TODOs (study, work, personal…) on a
+A personal desktop app (Windows and Linux) for managing tasks and TODOs (study, work, personal…) on a
 Kanban board. It stays in the background and can be fully closed whenever you want.
 
 It does **not** call the Claude API. Instead, its tasks are exposed to **Claude Code**
@@ -34,8 +34,8 @@ while the desktop app is closed.
   - Tray icon with Show/Hide, New task, Widget on/off and **Quit**.
   - Closing the window hides it to the tray. Quit exits completely, so it uses no RAM.
   - Global hotkey `Ctrl+Alt+Space` to show/hide the window.
-  - Starts with Windows (optional, starts hidden in the tray).
-- **Due-date reminders** as Windows notifications. These fire only while the app is running.
+  - Starts with Windows / at login on Linux (optional, starts hidden in the tray).
+- **Due-date reminders** as desktop notifications. These fire only while the app is running.
 - **Widget**: a small window with all your tasks (every category; quick-add goes to **Tasks**), shown either on the
   desktop (behind your windows, like part of the wallpaper; default) or always on top.
 - **Milestones**: dated markers (title, date, category, markdown description) that tasks link to (one per task).
@@ -47,9 +47,9 @@ while the desktop app is closed.
 
 - TypeScript, npm workspaces monorepo
 - Electron + React + Vite (desktop app), `@dnd-kit` (drag & drop)
-- SQLite via `better-sqlite3` (WAL mode), stored at `%APPDATA%\TaskBoard\tasks.db`
+- SQLite via `better-sqlite3` (WAL mode), stored at `%APPDATA%\TaskBoard\tasks.db` (Linux: `~/TaskBoard/tasks.db`)
 - `@modelcontextprotocol/sdk` (MCP server, stdio)
-- vitest (tests), electron-builder (Windows installer)
+- vitest (tests), electron-builder (Windows installer; Linux AppImage + .deb, built on release by GitHub Actions)
 
 ## Install
 
@@ -57,6 +57,8 @@ while the desktop app is closed.
 installer with no admin prompt. It installs to `%LOCALAPPDATA%\Programs\taskboard` and includes the MCP server.
 See [docs/domains/mcp.md](docs/domains/mcp.md) for how to register it in Claude Code or other agents.
 Uninstalling removes the app **and** `%APPDATA%\TaskBoard` (your tasks). Export them first if you want to keep them.
+Linux: `npm run dist:desktop:linux` (on Linux/WSL) builds the AppImage and .deb. After `npm run release`,
+`.github/workflows/build.yml` adds them to the GitHub release. Linux keeps `~/TaskBoard` on uninstall. Wayland limits are in the README.
 From 1.1.0 the app updates itself from GitHub Releases (asks before restarting). Publish a version with `npm run release`.
 Never uninstall to update (that deletes the tasks): install over the app or let the in-app updater do it.
 

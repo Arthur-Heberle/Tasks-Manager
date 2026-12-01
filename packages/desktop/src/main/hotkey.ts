@@ -47,7 +47,7 @@ export function createHotkey(registry: ShortcutRegistry, onPress: () => void): H
     set(accelerator) {
       if (accelerator === current) return;
       if (!tryRegister(accelerator)) {
-        throw new SettingsError(`${accelerator} is already used by another app or by Windows. Pick another one.`);
+        throw new SettingsError(`${accelerator} is already used by another app or by the system. Pick another one.`);
       }
       if (paused) registry.unregister(accelerator); // only checked; `resume` registers it
       else if (current) registry.unregister(current);

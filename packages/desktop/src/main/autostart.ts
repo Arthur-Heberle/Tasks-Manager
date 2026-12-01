@@ -1,6 +1,6 @@
 import type { WindowStateStore } from './window-state.js';
 
-/** Command-line flag Windows passes at login: start in the tray without showing the window. */
+/** Command-line flag passed at login (Windows login item or Linux autostart entry): start in the tray without showing the window. */
 export const HIDDEN_ARG = '--hidden';
 
 /** The parts of Electron's `app` used here (injectable for tests). */
@@ -17,8 +17,9 @@ export interface AutoStart {
 }
 
 /**
- * "Start with Windows" (login item with `--hidden`). It is only managed for the installed app,
- * so dev and test runs never touch the user's real Windows startup list. On the first run of the
+ * "Start with Windows" / "Start at login" (login item with `--hidden`; on Linux an XDG autostart entry, see
+ * autostart-linux.ts). It is only managed for the installed app, so dev and test runs never touch the
+ * user's real startup list. On the first run of the
  * installed app it is turned on (the default the user chose).
  */
 export function createAutoStart(items: LoginItems, state: WindowStateStore, available: boolean): AutoStart {

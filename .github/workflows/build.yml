@@ -1,0 +1,60 @@
+# Builds TaskBoard for Linux (AppImage + .deb).
+# - Manual run (Actions → Build → Run workflow): Windows + Linux builds, downloadable from the run page.
+# - When `npm run release` publishes v<version> (Windows installer), the Linux files and latest-linux.yml
+#   (read by the in-app updater) are added to that same release.
+name: Build
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:desktop:linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: taskboard-linux
+          path: |
+            packages/desktop/release/*.AppImage
+            packages/desktop/release/*.deb
+            packages/desktop/release/latest-linux.yml
+      - name: Add to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release upload "${{ github.event.release.tag_name }}" --clobber
+          packages/desktop/release/*.AppImage packages/desktop/release/*.deb packages/desktop/release/latest-linux.yml
+
+  windows:
+    # Releases build Windows locally (`npm run release`); this is for manual test builds only.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: taskboard-windows
+          path: packages/desktop/release/TaskBoard-Setup-*.exe
