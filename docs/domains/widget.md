@@ -7,7 +7,8 @@ windows or lives on the desktop layer, like part of the wallpaper.
 ## Responsibilities
 - Frameless, small, draggable window (created by desktop-shell) in one of two modes (see
   Widget modes).
-- List **all tasks in the default "Tasks" category** (see [categories](categories.md)).
+- List **all tasks of every category** (session 4; before that only the default "Tasks" category). Each row shows
+  the category's short label (e.g. `sdy`). It doesn't follow the main window's category filter chips.
 - Each task has a **square checkbox with rounded corners** to mark it as done.
 - A toggle in the widget shows or hides done tasks. The choice is remembered.
 - Click a task to open it in the main window.
@@ -50,7 +51,7 @@ Setting `widgetMode` (see [desktop-shell](desktop-shell.md)):
 ## Decisions (session 3)
 - Opacity is adjustable (slider 40–100% in the widget header, saved as `widgetOpacity`). No click-through.
 - Only on the current virtual desktop.
-- Rows: checkbox, title, priority label (if in `visiblePriorities`), due day (red when overdue).
+- Rows: checkbox, title, priority label (if in `visiblePriorities`), due day (red when overdue), short category label (session 4).
 - Sections Doing, To do, Done (Done only with the toggle); inside each, soonest due first and tasks
   without a due date last, in board order.
 - A quick-add input at the bottom adds to Tasks / To do.
@@ -66,3 +67,5 @@ Setting `widgetMode` (see [desktop-shell](desktop-shell.md)):
 - Session 4: the mode is switched from a **⋯ menu** in the widget header ("Position": On desktop / Always on top)
   and from the Settings popover.
 - Session 4: quick-add works on the desktop layer (verified live), so the input is kept in both modes.
+- Session 4: the widget shows **all categories** (header "All tasks"), with the short category label on each row.
+  It ignores the main window's filter chips. Quick-add still adds to **Tasks** / To do.

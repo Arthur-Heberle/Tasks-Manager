@@ -40,7 +40,7 @@ describe('widget ordering', () => {
     expect(list.sort(compareForWidget).map((t) => t.title)).toEqual(['soon', 'later', 'undated-1', 'undated-2']);
   });
 
-  it('only the default category, Doing → To do → Done (done optional), no archived', () => {
+  it('every category, Doing → To do → Done (done optional), no archived', () => {
     const list = [
       task({ title: 'todo' }),
       task({ title: 'doing', status: 'doing' }),
@@ -49,22 +49,22 @@ describe('widget ordering', () => {
       task({ title: 'archived', archivedAt: '2026-01-01T00:00:00.000Z' }),
     ];
     const names = (showDone: boolean) =>
-      widgetSections(list, 'tasks', showDone).map((s) => [s.status, s.tasks.map((t) => t.title)]);
+      widgetSections(list, showDone).map((s) => [s.status, s.tasks.map((t) => t.title)]);
     expect(names(false)).toEqual([
       ['doing', ['doing']],
-      ['todo', ['todo']],
+      ['todo', ['todo', 'other']],
     ]);
     expect(names(true)).toEqual([
       ['doing', ['doing']],
-      ['todo', ['todo']],
+      ['todo', ['todo', 'other']],
       ['done', ['done']],
     ]);
-    expect(widgetSections(list, undefined, true)).toEqual([]);
+    expect(widgetSections([], true)).toEqual([]);
   });
 });
 
 describe('widget UI', () => {
-  it('lists Tasks-category tasks with due + priority, and updates live', async () => {
+  it('lists tasks of every category with due, priority and short category label, and updates live', async () => {
     const work = fake.board.categories.findByName('Work')!;
     fake.board.tasks.create({ title: 'Pay rent', priority: 'high', dueAt: '2020-01-01T09:00:00.000Z' });
     fake.board.tasks.create({ title: 'Work thing', categoryId: work.id });
@@ -74,7 +74,10 @@ describe('widget UI', () => {
     const row = within(todo).getByText('Pay rent').closest('li')!;
     expect(within(row).getByText('HIGH')).toBeInTheDocument();
     expect(row.querySelector('.wrow__due--overdue')).not.toBeNull();
-    expect(screen.queryByText('Work thing')).toBeNull();
+    expect(within(row).getByTitle('Tasks')).toHaveTextContent('tsk');
+    const workRow = within(todo).getByText('Work thing').closest('li')!;
+    expect(within(workRow).getByTitle('Work')).toHaveTextContent('wrk');
+    expect(screen.getByText('All tasks')).toBeInTheDocument();
 
     act(() => void fake.external((b) => b.tasks.create({ title: 'From Claude' })));
     expect(await screen.findByText('From Claude')).toBeInTheDocument();

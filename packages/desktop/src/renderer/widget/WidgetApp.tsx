@@ -15,7 +15,7 @@ import { Popover } from '../views/shared/Popover.js';
 import { TaskDataProvider, useTaskData } from '../views/useTaskData.js';
 import { widgetSections } from './order.js';
 
-/** The widget (on the desktop or always on top): tasks of the default "Tasks" category, check off, quick-add. */
+/** The widget (on the desktop or always on top): tasks of every category, check off, quick-add to Tasks. */
 export function WidgetApp({ api }: { api: TaskBoardApi }) {
   const [error, setError] = useState<string | null>(null);
   const onError = useCallback((e: Error) => setError(e.message), []);
@@ -68,17 +68,18 @@ function Widget({
   clearError: () => void;
   onError: (e: Error) => void;
 }) {
-  const { tasks, defaultCategory, status, actions } = useTaskData();
+  const { tasks, defaultCategory, categoryById, status, actions } = useTaskData();
   const { settings, update } = useWidgetSettings(api, onError);
   const [showOpacity, setShowOpacity] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const [title, setTitle] = useState('');
   const sections = useMemo(
-    () => widgetSections(tasks, defaultCategory?.id, settings.widgetShowDone),
-    [tasks, defaultCategory, settings.widgetShowDone],
+    () => widgetSections(tasks, settings.widgetShowDone),
+    [tasks, settings.widgetShowDone],
   );
 
+  // Quick-add always goes to the default "Tasks" category, To do.
   const add = async () => {
     const trimmed = title.trim();
     if (!trimmed || !defaultCategory) return;
@@ -91,7 +92,7 @@ function Widget({
   return (
     <div className="widget">
       <header className="widget__head">
-        <span className="widget__title">{defaultCategory?.name ?? t.widget.title}</span>
+        <span className="widget__title">{t.widget.title}</span>
         <div className="widget__tools">
           <button
             className={`icon-btn icon-btn--sm${settings.widgetShowDone ? ' is-on' : ''}`}
@@ -181,6 +182,7 @@ function Widget({
               {section.tasks.map((task) => {
                 const done = task.status === 'done';
                 const overdue = isOverdue(task);
+                const category = categoryById.get(task.categoryId);
                 return (
                   <li key={task.id} className={`wrow${done ? ' wrow--done' : ''}`}>
                     <Checkbox
@@ -199,6 +201,11 @@ function Widget({
                     {task.dueAt && (
                       <span className={`wrow__due${overdue ? ' wrow__due--overdue' : ''}`} title={overdue ? t.overdue : undefined}>
                         {formatDay(task.dueAt)}
+                      </span>
+                    )}
+                    {category && (
+                      <span className="wrow__cat" title={category.name}>
+                        {category.abbreviation}
                       </span>
                     )}
                   </li>

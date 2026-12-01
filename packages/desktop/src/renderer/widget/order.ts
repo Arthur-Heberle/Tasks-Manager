@@ -18,12 +18,11 @@ export function compareForWidget(a: Task, b: Task): number {
 }
 
 /**
- * The widget's list: non-archived tasks of the default category, grouped Doing → To do → Done
+ * The widget's list: non-archived tasks of every category, grouped Doing → To do → Done
  * (Done only when `showDone`), each sorted by `compareForWidget`. Empty sections are left out.
  */
-export function widgetSections(tasks: readonly Task[], categoryId: string | undefined, showDone: boolean): WidgetSection[] {
-  if (!categoryId) return [];
-  const mine = tasks.filter((t) => t.categoryId === categoryId && !t.archivedAt);
+export function widgetSections(tasks: readonly Task[], showDone: boolean): WidgetSection[] {
+  const mine = tasks.filter((t) => !t.archivedAt);
   return WIDGET_STATUSES.filter((s) => s !== 'done' || showDone)
     .map((status) => ({ status, tasks: mine.filter((t) => t.status === status).sort(compareForWidget) }))
     .filter((s) => s.tasks.length > 0);
