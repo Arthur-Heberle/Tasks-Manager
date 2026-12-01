@@ -56,5 +56,5 @@ without changing existing ones.
 - Every view reacts live to changes (including changes made by Claude via MCP).
 
 ## Open questions
-- Which dashboards come after the Kanban (e.g. list, calendar, per-category, stats)?
-- Should a user be able to save custom views (filters + layout) from inside the app?
+- Which dashboards come after the Kanban (e.g. list, calendar, per-category, stats)? Deferred: the
+  user will decide later. Registered so far: Board, Archive.
