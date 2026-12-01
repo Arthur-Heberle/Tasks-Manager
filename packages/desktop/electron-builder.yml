@@ -66,6 +66,8 @@ deb:
     - libuuid1
     - libsecret-1-0
     - libayatana-appindicator3-1 | libappindicator3-1
+    # Electron links ALSA. Renamed libasound2t64 in Ubuntu 24.04 / Mint 22; libasound2 before that.
+    - libasound2t64 | libasound2
 # In-app updates (electron-updater) read latest.yml (Windows) and latest-linux.yml (AppImage, .deb) from the GitHub Releases of this public repo.
 # `npm run release` uploads the installer, its blockmap and latest.yml to a release named v<version>; then the
 # GitHub Actions workflow .github/workflows/build.yml adds the Linux files to that release.
