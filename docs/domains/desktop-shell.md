@@ -12,7 +12,7 @@ between UI and core services.
   to free memory (target about 60–80 MB in the tray). Showing it again (hotkey or tray) re-creates
   it, which takes about 0.5 s. Window size/position and the last open view are saved and restored.
   The widget window is only alive while the widget is turned on.
-- **Global hotkey** `Ctrl+Alt+Space` toggles the main window.
+- **Global hotkey** (default `Ctrl+Alt+Space`, configurable) toggles the main window.
 - **Start with Windows** via `app.setLoginItemSettings`, starting hidden in the tray.
 - Single-instance lock (a second launch focuses the existing window).
 - Run the reminders runner and show notifications.
@@ -33,7 +33,15 @@ Typed in `packages/desktop/src/shared/api.ts`.
   `theme` (system/light/dark, applied through `nativeTheme.themeSource`), `switcher` (tabs/sidebar),
   `lastView`, `autoArchiveDays` (1–365, default 7) and `visiblePriorities` (default `['high']`).
 - `app.exportJson()`: Save-as dialog (default `Documents\taskboard-export-YYYY-MM-DD.json`). Returns the path or `null`.
-- `app.toggleWidget()` (session 3)
+- `app.toggleWidget()` → whether the widget is now on (session 3)
+- `app.openTask(id)`: shows the main window with that task's drawer open (widget click) (session 3)
+- `app.setHotkey(accelerator)` → settings. Registers first; rejects with `ValidationError` when the combo
+  is invalid or taken, and the old hotkey stays. `app.setSettings` refuses the `hotkey` key (session 3)
+- Main → renderer events: `onOpenTask(cb(id))` and `onNewTask(cb)`. The preload keeps the latest one until
+  the renderer subscribes, because a re-created window gets them right after loading (session 3)
+- Session-3 settings keys: `hotkey`, `widgetEnabled`, `widgetShowDone`, `widgetOpacity` (0.4–1),
+  `categoryFilter` (selected chips, restored when the window is re-created).
+- `onDataChanged` also fires when `visiblePriorities` changes, so the widget follows it.
 - Transport: the preload exposes a raw `window.taskboard.call(method, args)` that resolves to
   `{ ok, value | error }`, and the renderer wraps it into `window.api`. Failed calls reject with an
   `ApiError` that keeps the domain error's `name` and `code` (contextBridge would drop them).
@@ -42,6 +50,19 @@ Typed in `packages/desktop/src/shared/api.ts`.
 ## Auto-archive (session 2)
 Done tasks are archived (`tasks.delete`, a soft delete) `autoArchiveDays` days after `completedAt`. This runs
 in main on startup, then every hour, and whenever settings change. It only runs while the app is open.
+
+## Session-3 implementation
+- Modules in `packages/desktop/src/main/`: `main-window.ts` (close = hide, destroy after 60 s hidden,
+  re-create with saved bounds), `widget-window.ts`, `tray.ts`, `hotkey.ts`, `autostart.ts`,
+  `window-state.ts`, `reminders-runner.ts`, wired in `index.ts`.
+- `window-state.json` next to the DB holds main-only state (main/widget bounds, `closeHintShown`,
+  `autoStartInitialized`). It is not part of the IPC contract.
+- Start with Windows is only managed for the installed app (`app.isPackaged` and no `TASKBOARD_DB`),
+  so dev and test runs never touch the real Windows startup list. The tray item is disabled otherwise.
+- App user model id: `com.taskboard.app` when packaged (session 4: use the same `appId` in
+  electron-builder), `process.execPath` in development.
+- Placeholder icons in `packages/desktop/resources/` (`icon.png`, `tray.png`, `tray@2x.png`). Session 4
+  must ship them (`extraResources`) and may replace them.
 
 ## Depends on
 - core (services), reminders
@@ -57,6 +78,13 @@ in main on startup, then every hour, and whenever settings change. It only runs 
 - Auto-start toggle survives reboot.
 - `contextIsolation` on, `nodeIntegration` off.
 
-## Open questions
-- Should the hotkey be configurable in a settings screen?
-- Default for "Start with Windows": on or off after install?
+## Decisions (session 3)
+- The hotkey is configurable in the Settings popover (records a combo; needs Ctrl, Alt or Win plus one key).
+  A combo that can't be registered is rejected and the old one stays. If the saved hotkey can't be
+  registered on startup, one notification says so.
+- "Start with Windows" is **on** by default: the first run of the installed app registers it (`--hidden`).
+- The hidden main window is destroyed **about 1 minute** after hiding (quick hide/show stays instant).
+  Restored: size, position, maximized, last view and the category filter. Search and the open drawer reset.
+- The first time the window is closed, one notification says TaskBoard is still running in the tray.
+- Tray "New task" shows the window on the Board and focuses the To do quick-add. Idea kept for later:
+  a small separate quick-add popup that doesn't open the board.

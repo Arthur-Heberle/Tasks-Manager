@@ -42,3 +42,8 @@ app is running.
 - Notify at both `remind_at` and `due_at`.
 - Missed reminders are shown on startup.
 - Changing the time re-arms the reminder.
+- (Session 3) Titles: `Reminder` (remind), `Due now` (due reached while running), `Overdue` (due missed
+  while closed). Body: task title plus the due time. Clicking opens the task's drawer in the main window.
+- (Session 3) On startup, more than 3 missed reminders become one summary notification ("N reminders came
+  due while TaskBoard was closed"), and all are marked sent. While running, each gets its own notification.
+- The runner is `packages/desktop/src/main/reminders-runner.ts` (checks on startup, then every minute).

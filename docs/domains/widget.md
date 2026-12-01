@@ -27,6 +27,12 @@ A compact always-on-top floating window that shows what to work on now.
 - Stays above other windows.
 - Updates live on `onDataChanged`.
 
-## Open questions
-- Should it be click-through or adjustable for opacity?
-- Should it appear on all virtual desktops?
+## Decisions (session 3)
+- Opacity is adjustable (slider 40–100% in the widget header, saved as `widgetOpacity`). No click-through.
+- Only on the current virtual desktop.
+- Rows: checkbox, title, priority label (if in `visiblePriorities`), due day (red when overdue).
+- Sections Doing, To do, Done (Done only with the toggle); inside each, soonest due first and tasks
+  without a due date last, in board order.
+- A quick-add input at the bottom adds to Tasks / To do.
+- Resizable; default about 280×360 at the top-right of the primary screen. Size, position and on/off
+  are remembered. Closing it (its ✕, Alt+F4 or the tray) turns the widget off.
