@@ -1314,3 +1314,52 @@ button {
 .settings__check .prio {
   margin: 0;
 }
+
+/* ---------- quick-add ---------- */
+
+.quick-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 380px;
+  max-width: 560px;
+  height: 36px;
+  padding: 0 4px 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+}
+
+.quick-add:focus-within {
+  border-color: var(--focus);
+}
+
+.quick-add__icon {
+  color: var(--faint);
+  flex: none;
+}
+
+.quick-add__title {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: none;
+}
+
+.quick-add__category {
+  max-width: 130px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--lane);
+  color: var(--ink-2);
+  padding: 0 6px;
+  font-size: 13px;
+}
+
+.board__no-matches {
+  margin: 8px 20px 0;
+  color: var(--muted);
+  font-size: 13px;
+}

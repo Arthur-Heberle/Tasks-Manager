@@ -4,6 +4,7 @@ import { VIEWS, findView } from '../views/registry.js';
 import { DetailDrawer } from '../views/shared/DetailDrawer.js';
 import { ConfirmProvider } from '../views/shared/Dialog.js';
 import { Icon } from '../views/shared/Icon.js';
+import { isTyping } from '../views/shared/keyboard.js';
 import type { ViewDefinition } from '../views/types.js';
 import { TaskDataProvider, useTaskData } from '../views/useTaskData.js';
 import { ViewStateProvider, useViewState } from '../views/viewState.js';
@@ -131,9 +132,4 @@ function Shell({ views }: { views: readonly ViewDefinition[] }) {
       {settingsAnchor && <SettingsPopover anchor={settingsAnchor} onClose={() => setSettingsAnchor(null)} />}
     </div>
   );
-}
-
-export function isTyping(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null;
-  return !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 }

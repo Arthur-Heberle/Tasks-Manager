@@ -32,7 +32,27 @@ the shared `useTaskData()` hook and the shared `TaskCard`, drawer and filter com
 - Drag & drop order survives an app restart.
 - Usable with keyboard (quick-add focus, Enter to save, Esc to close drawer).
 
-## Open questions
-- Visual style / theme (light, dark, follow Windows)?
-- Should the Done column auto-hide old tasks (e.g. after 7 days)?
-- Search box needed in the first version?
+## Decisions (session 2)
+- **Theme:** follows Windows, with a Light / Dark / System override in settings. Calm and minimal style.
+  Color only for the priority labels (soft red / amber / green), overdue (red) and the tiny category dots on chips.
+- **Done column:** done tasks are **auto-archived** 7 days after completion (configurable 1–365,
+  see [desktop-shell](desktop-shell.md)). They then appear in the Archive view.
+- **Search:** yes. Header search box over title + description (Ctrl+F or /).
+- **Card:** priority label HIGH / MED / LOW in the top-left (which ones show is a setting, default HIGH
+  only). Then the rounded-square checkbox + title. Bottom row: due badge (red when overdue),
+  description icon, notes count, and the category's **abbreviation** at the bottom right.
+- **Notes flyout:** a handle on the card's right edge slides a notes panel out of the card
+  (list + add). Clicking the card body opens the detail drawer.
+- **Drawer:** all fields. Due is date-only and saved as 09:00 local. Reminder is date + time. Description
+  and notes are rendered markdown with an Edit toggle and a live preview. Any note (me or claude) can be edited or deleted.
+- **Archive:** a registered view (Restore / Delete permanently with confirm). Archiving from the
+  board shows an "Archived · Undo" toast.
+- **Filter chips:** multi-select + All. Quick-add uses the single selected chip's category, else Tasks.
+- **Category management:** "+" chip, right-click / ⋯ on a chip (name, short label, color, delete), and a
+  Manage categories dialog.
+- **Keyboard:** Ctrl+N or N focuses quick-add, Enter adds. Arrows move focus between cards,
+  **Alt+arrows move the focused card** (within / across columns), Space toggles done, Enter opens,
+  Esc closes. dnd-kit's own keyboard dragging is not used, because Space/Enter are already taken.
+- **Drag & drop with filters on:** the drop is anchored to the neighbouring visible card
+  (`board/position.ts`), so hidden tasks keep their relative order.
+- **Language:** English, all strings in `renderer/app/strings.ts`.
