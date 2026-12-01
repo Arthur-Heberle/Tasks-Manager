@@ -12,7 +12,9 @@ while the desktop app is closed.
 ## Features
 
 - **Kanban board**: columns To do / Doing / Done, with drag & drop.
-- **Categories**: Study, Work, Personal… (user-defined, with colors) and filter chips.
+- **Categories**: a permanent main category **Tasks** plus Study, Work, Personal… (user-defined,
+  with colors) and filter chips. Deleting a category moves its tasks to **Tasks**.
+- **Mark as done** with a square checkbox with rounded corners on every task.
 - **Task details**: title, description (markdown), priority, due date, reminder, and a notes history
   (written by the user or by Claude).
 - **Runs in the background**:
@@ -21,9 +23,9 @@ while the desktop app is closed.
   - Global hotkey `Ctrl+Alt+Space` to show/hide the window.
   - Starts with Windows (optional, starts hidden in the tray).
 - **Due-date reminders** as Windows notifications. These fire only while the app is running.
-- **Always-on-top widget**: a small floating window with today's and in-progress tasks.
+- **Always-on-top widget**: a small floating window with all tasks of the **Tasks** category.
 - **Claude Code integration**: an MCP server that lets Claude list, create, update, move,
-  complete and annotate tasks.
+  complete, annotate and delete tasks. Reading is free. Every change needs the user's approval.
 
 ## Stack
 

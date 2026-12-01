@@ -51,7 +51,14 @@ Repository interface: `TaskRepository` (implemented in persistence).
 - Moving to `done` sets `completed_at`. Moving out of `done` clears it.
 - `list` returns tasks ordered by `position` within each status.
 
+## UI note
+Every task is shown with a **square checkbox with rounded corners** to mark it as done
+(see [board-ui](board-ui.md) and [widget](widget.md)). Checking it calls `complete(id)`.
+
 ## Open questions
+- When a task is created without a category, should it go to the default **Tasks** category
+  (making `category_id` required) or stay without a category?
+- Unchecking a done task's checkbox: move it back to which status (`todo` or `doing`)?
 - Default priority when none is given?
 - Should moving a task out of `done` clear `completed_at` (assumed above, needs confirmation)?
 - Where does a newly created task go in its column: top or bottom?

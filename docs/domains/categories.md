@@ -16,13 +16,21 @@ Group tasks by area of life (Study, Work, Personal…), used for filtering and c
 | id | string (UUID) | |
 | name | string | required, unique (case-insensitive) |
 | color | string | hex color |
+| is_default | boolean | true only for the permanent **Tasks** category |
 
-Seeds: Study, Work, Personal.
+Seeds: **Tasks** (default, permanent), Study, Work, Personal.
+
+## Default category: "Tasks"
+- Exactly one category, **Tasks**, is the main/default category (`is_default = true`).
+- It can never be deleted.
+- When any other category is deleted, all its tasks are moved to **Tasks**.
+- The [widget](widget.md) shows the tasks of this category.
 
 ## Public contract (`CategoryService`)
 - `create({ name, color }) → Category`
 - `update(id, patch) → Category`
-- `delete(id) → void`
+- `delete(id) → void` (moves the category's tasks to **Tasks**, fails for the default category)
+- `getDefault() → Category`
 - `list() → Category[]`
 
 Repository interface: `CategoryRepository`.
@@ -36,7 +44,9 @@ Repository interface: `CategoryRepository`.
 ## Acceptance criteria
 - Duplicate names are rejected.
 - Seeds are created only once.
+- Deleting the **Tasks** category is rejected.
+- Deleting another category moves all its tasks to **Tasks** in the same transaction.
 
 ## Open questions
-- What happens to tasks when their category is deleted: set to no category, block the delete, or move them to another category?
 - Default seed colors?
+- Can the **Tasks** category be renamed or recolored?

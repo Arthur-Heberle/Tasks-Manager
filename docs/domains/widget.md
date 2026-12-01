@@ -5,7 +5,8 @@ A compact always-on-top floating window that shows what to work on now.
 
 ## Responsibilities
 - Frameless, always-on-top, small, draggable window (created by desktop-shell).
-- List tasks (see open questions for exactly which ones) with a checkbox to complete them.
+- List **all tasks in the default "Tasks" category** (see [categories](categories.md)).
+- Each task has a **square checkbox with rounded corners** to mark it as done.
 - Click a task to open it in the main window.
 - Remember position and visibility between launches.
 
@@ -26,6 +27,6 @@ A compact always-on-top floating window that shows what to work on now.
 - Updates live on `onDataChanged`.
 
 ## Open questions
-- Exactly which tasks to show: Doing only, due today, or both?
+- Should done tasks in "Tasks" stay visible in the widget (checked) or disappear?
 - Should it be click-through or adjustable for opacity?
 - Should it appear on all virtual desktops?

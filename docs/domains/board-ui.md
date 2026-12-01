@@ -6,6 +6,8 @@ The main window's React UI: the Kanban board.
 ## Responsibilities
 - Three columns: To do / Doing / Done.
 - Drag & drop between and within columns (`@dnd-kit`), which persists status and position.
+- Each card has a **square checkbox with rounded corners** to mark the task as done
+  (calls `tasks.complete`).
 - Category filter chips, plus priority and due-date badges on cards.
 - Quick-add bar (title + optional category).
 - Task detail drawer: edit all fields, see and add notes (shows author me/claude).

@@ -17,6 +17,7 @@ Store everything in a local SQLite database shared by the desktop app and the MC
 ## Data / model
 Tables: `tasks`, `categories`, `task_notes`, `schema_migrations` (+ reminder sent-state).
 Fields as defined in each domain doc. Foreign keys enabled. Notes cascade on task delete.
+At most one category has `is_default = 1` (the permanent **Tasks** category, seeded by migration).
 
 ## Public contract
 - `openDatabase(path?) → Db`
