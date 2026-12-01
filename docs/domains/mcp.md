@@ -20,7 +20,7 @@ user's Claude subscription through Claude Code, so no API key is needed.
 | `move_task` | `id`, `status` | task |
 | `complete_task` | `id` | task |
 | `add_note` | `id`, `body` | note |
-| `list_categories` | – | categories |
+| `list_categories` | – | categories (`id`, `name`, `color`, `abbreviation`, `is_default`) |
 | `delete_task` | `id` | ok (archives the task; restore and hard delete are only in the app) |
 
 `category` inputs accept a category name (case-insensitive).

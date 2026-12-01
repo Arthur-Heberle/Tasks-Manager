@@ -41,9 +41,15 @@ At most one category has `is_default = 1` (the permanent **Tasks** category, see
 - Repository implementations pass the same test suite as the in-memory ones.
 
 ## Notes
-- `better-sqlite3` is a native module. Desktop needs it rebuilt for Electron's ABI
-  (electron-builder `install-app-deps`). The mcp package runs on plain Node and needs its own
-  install. Do not share the compiled binary between them.
+- `better-sqlite3` is a native module. Version 13.x is a **Node-API** addon that ships one prebuilt
+  binary per platform (`prebuilds/win32-x64.node`) for every Node/Electron version. Session 2
+  verified that it loads in Electron 45.5.0 (ABI 150) with **no rebuild**. Packaging (session 4) must
+  still check that the installer includes the `.node` file outside the asar archive.
+
+## Migrations
+- `001-initial`: tables + seed categories.
+- `002-category-abbreviation` (session 2): adds `categories.abbreviation`. Seeds get `tsk` / `sdy` / `wrk` / `prs`
+  (matched by original name). Other categories get the first 3 letters/digits, lowercased.
 
 ## Decisions
 - Daily automatic backups (keep 7) and a JSON export (no import).

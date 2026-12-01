@@ -15,10 +15,15 @@ while the desktop app is closed.
 - **Kanban board**: columns To do / Doing / Done, with drag & drop. It is the first of several
   planned **dashboards (views)**. The UI is built so new dashboards can be added easily.
 - **Categories**: a permanent main category **Tasks** plus Study, Work, Personal… (user-defined,
-  with colors) and filter chips. Deleting a category moves its tasks to **Tasks**.
+  with colors and an editable short label like `sdy` shown on cards) and multi-select filter
+  chips. Deleting a category moves its tasks to **Tasks**.
 - **Mark as done** with a square checkbox with rounded corners on every task.
 - **Task details**: title, description (markdown), priority, due date, reminder, and a notes history
-  (written by the user or by Claude).
+  (written by the user or by Claude). Notes also open in a flyout that slides out of the card.
+- **Search**, quick-add (`Ctrl+N`) and full keyboard use.
+- **Archive**: deleting archives a task (with Undo). Done tasks are auto-archived after N days
+  (default 7). The Archive view restores or deletes permanently. JSON export of everything.
+- **Theme** follows Windows, with a Light / Dark override.
 - **Runs in the background**:
   - Tray icon with Show/Hide, New task, Widget on/off and **Quit**.
   - Closing the window hides it to the tray. Quit exits completely, so it uses no RAM.

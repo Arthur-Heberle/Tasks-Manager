@@ -60,8 +60,13 @@ packages/
       db.ts, migrations/, *.sqlite-repository.ts
     src/index.ts    composition: createServices(dbPath)
   desktop/
-    src/main/       desktop-shell, reminders runner, widget window
-    src/renderer/   views/ (registry, useTaskData, shared components, board/ = Kanban), widget-ui
+    src/shared/     api.ts: typed IPC contract (window.api), settings types
+    src/main/       desktop-shell (index, ipc, settings, data-watch, auto-archive),
+                    later: tray, reminders runner, widget window
+    src/preload/    contextBridge transport (window.taskboard)
+    src/renderer/   app/ (shell, switcher, settings, toasts, strings),
+                    views/ (registry, useTaskData, viewState, shared/ components,
+                    board/ = Kanban, archive/), widget-ui (session 3)
   mcp/
     src/            MCP tools → core services
   cli/              phase 2
