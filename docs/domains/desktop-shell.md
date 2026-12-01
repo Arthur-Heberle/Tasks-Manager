@@ -8,6 +8,10 @@ between UI and core services.
 - Create the main window (board-ui) and the widget window.
 - **Tray icon** menu: Show/Hide, New task, Widget on/off, Start with Windows (toggle), Quit.
 - **Close = hide** to tray. **Quit** exits the process completely.
+- **Low-RAM tray mode:** when the main window is hidden, it is **destroyed** (not just hidden)
+  to free memory (target about 60–80 MB in the tray). Showing it again (hotkey or tray) re-creates
+  it, which takes about 0.5 s. Window size/position and the last open view are saved and restored.
+  The widget window is only alive while the widget is turned on.
 - **Global hotkey** `Ctrl+Alt+Space` toggles the main window.
 - **Start with Windows** via `app.setLoginItemSettings`, starting hidden in the tray.
 - Single-instance lock (a second launch focuses the existing window).
@@ -31,12 +35,12 @@ between UI and core services.
 
 ## Acceptance criteria
 - Closing the window keeps the process in the tray. Quit removes it from Task Manager.
+- While hidden in the tray, no renderer process exists for the main window, and RAM drops to
+  about 60–80 MB. Reopening takes about 0.5 s or less and restores size, position and view.
 - The hotkey works when other apps are focused.
 - Auto-start toggle survives reboot.
 - `contextIsolation` on, `nodeIntegration` off.
 
 ## Open questions
 - Should the hotkey be configurable in a settings screen?
-- To save RAM while hidden in the tray, should windows be destroyed on hide (about 60–80 MB
-  instead of about 150 MB, but reopening takes about 0.5 s) or kept alive (instant reopen)?
 - Default for "Start with Windows": on or off after install?
