@@ -105,6 +105,7 @@ describe('ipc', () => {
       onSettingsChanged,
       openTask: vi.fn(),
       registerHotkey: vi.fn(),
+      pauseHotkey: vi.fn(),
     };
     const handlers = createHandlers(deps);
     const api = buildApi(

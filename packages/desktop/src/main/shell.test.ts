@@ -137,6 +137,42 @@ describe('hotkey', () => {
     expect(active.size).toBe(0);
   });
 
+  it('pause frees the combo so it can be recorded; resume registers the (new) combo', () => {
+    const { reg, active } = registry();
+    const hotkey = createHotkey(reg, () => {});
+    hotkey.set('Control+Alt+Space');
+    hotkey.pause();
+    expect(hotkey.paused).toBe(true);
+    expect(active.size).toBe(0);
+    expect(hotkey.current).toBe('Control+Alt+Space');
+
+    // Saving while paused only checks the combo is free.
+    hotkey.set('Alt+K');
+    expect(active.size).toBe(0);
+    expect(hotkey.resume()).toBe(true);
+    expect([...active.keys()]).toEqual(['Alt+K']);
+    expect(hotkey.resume()).toBe(true); // not paused: no-op
+
+    // Pause, then resume without a change, restores the old combo.
+    hotkey.pause();
+    hotkey.resume();
+    expect([...active.keys()]).toEqual(['Alt+K']);
+    hotkey.pause();
+    hotkey.dispose();
+    expect(active.size).toBe(0);
+  });
+
+  it('resume reports a combo another app took meanwhile', () => {
+    const taken: string[] = [];
+    const { reg } = registry(taken);
+    const hotkey = createHotkey(reg, () => {});
+    hotkey.set('Alt+K');
+    hotkey.pause();
+    taken.push('Alt+K');
+    expect(hotkey.resume()).toBe(false);
+    expect(hotkey.paused).toBe(false);
+  });
+
   it('trySet reports failure instead of throwing', () => {
     const hotkey = createHotkey(registry(['Alt+X']).reg, () => {});
     expect(hotkey.trySet('Alt+X')).toBe(false);
@@ -194,6 +230,7 @@ describe('ipc (session 3 methods)', () => {
         if (taken.includes(a)) throw new Error(`${a} is already used`);
         registered.push(a);
       },
+      pauseHotkey: vi.fn(),
     };
     const handlers = createHandlers(deps);
     const api = buildApi(
@@ -235,6 +272,15 @@ describe('ipc (session 3 methods)', () => {
     await expect(api.app.setHotkey('Alt+X')).rejects.toThrow(/already used/);
     await expect(api.app.setHotkey('K')).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(deps.settings.get().hotkey).toBe('Alt+K');
+  });
+
+  it('pauseHotkey forwards a boolean only', async () => {
+    const { api, deps } = setup();
+    await api.app.pauseHotkey(true);
+    await api.app.pauseHotkey(false);
+    expect(deps.pauseHotkey).toHaveBeenNthCalledWith(1, true);
+    expect(deps.pauseHotkey).toHaveBeenNthCalledWith(2, false);
+    await expect(api.app.pauseHotkey('yes' as unknown as boolean)).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
   it('setSettings refuses the hotkey (it must be registered first)', async () => {

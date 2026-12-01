@@ -104,9 +104,17 @@ const MODIFIER_CODES = /^(Control|Alt|Shift|Meta|OS)(Left|Right)?$/;
 
 /** Shows the global hotkey; "Change" records the next key combo and registers it in main. */
 function HotkeyField() {
-  const { settings, setHotkey } = useSettings();
+  const { settings, setHotkey, pauseHotkey } = useSettings();
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // While recording, the current hotkey is unregistered so pressing it is recorded instead of
+  // hiding the window. Resumed when recording ends for any reason (save, Escape, blur, unmount).
+  useEffect(() => {
+    if (!recording) return;
+    void pauseHotkey(true);
+    return () => void pauseHotkey(false);
+  }, [recording, pauseHotkey]);
 
   const save = async (accelerator: string) => {
     setRecording(false);

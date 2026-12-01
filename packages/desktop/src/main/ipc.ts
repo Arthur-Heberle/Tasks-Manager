@@ -25,6 +25,8 @@ export interface IpcDeps {
   openTask: (id: string) => void;
   /** Registers `accelerator` as the global hotkey, replacing the old one. Throws if it is taken. */
   registerHotkey: (accelerator: string) => void;
+  /** Pauses (unregisters) or resumes the global hotkey while a new one is being recorded. */
+  pauseHotkey: (paused: boolean) => void;
 }
 
 export type Handlers = {
@@ -105,6 +107,10 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (accelerator === settings.get().hotkey) return settings.get();
       deps.registerHotkey(accelerator);
       return changeSettings({ hotkey: accelerator });
+    },
+    'app.pauseHotkey': (paused) => {
+      if (typeof paused !== 'boolean') throw new SettingsError('pauseHotkey needs true or false');
+      deps.pauseHotkey(paused);
     },
   };
 }

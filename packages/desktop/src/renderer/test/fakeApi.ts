@@ -20,6 +20,8 @@ export interface FakeApi {
   registeredHotkeys: string[];
   /** Makes `app.setHotkey` fail as if another app owned the combo. */
   takenHotkeys: Set<string>;
+  /** Every `app.pauseHotkey` call, in order. */
+  hotkeyPauses: boolean[];
   calls: string[];
   exported: string | null;
 }
@@ -44,6 +46,7 @@ export function createFakeApi(): FakeApi {
     openedTasks: [],
     registeredHotkeys: [],
     takenHotkeys: new Set(),
+    hotkeyPauses: [],
     external(fn) {
       const value = fn(board);
       emitDataChanged();
@@ -61,6 +64,7 @@ export function createFakeApi(): FakeApi {
       if (fake.takenHotkeys.has(accelerator)) throw new SettingsError(`${accelerator} is already used`);
       fake.registeredHotkeys.push(accelerator);
     },
+    pauseHotkey: (paused) => fake.hotkeyPauses.push(paused),
   };
   const handlers = createHandlers(deps);
   fake.api = buildApi(

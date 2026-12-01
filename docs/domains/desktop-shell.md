@@ -37,6 +37,9 @@ Typed in `packages/desktop/src/shared/api.ts`.
 - `app.openTask(id)`: shows the main window with that task's drawer open (widget click) (session 3)
 - `app.setHotkey(accelerator)` → settings. Registers first; rejects with `ValidationError` when the combo
   is invalid or taken, and the old hotkey stays. `app.setSettings` refuses the `hotkey` key (session 3)
+- `app.pauseHotkey(paused)` (session 4): unregisters the global hotkey while Settings records a new one, so
+  pressing the current combo is recorded instead of hiding the window. `false` re-registers it (the new combo if one
+  was saved meanwhile). Main also resumes it whenever the main window is hidden.
 - Main → renderer events: `onOpenTask(cb(id))` and `onNewTask(cb)`. The preload keeps the latest one until
   the renderer subscribes, because a re-created window gets them right after loading (session 3)
 - Session-3 settings keys: `hotkey`, `widgetEnabled`, `widgetShowDone`, `widgetOpacity` (0.4–1),

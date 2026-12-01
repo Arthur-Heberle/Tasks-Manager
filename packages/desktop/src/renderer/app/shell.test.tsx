@@ -57,6 +57,23 @@ describe('hotkey recording', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
     await waitFor(async () => expect((await fake.api.app.getSettings()).hotkey).toBe('Control+Alt+Space'));
   });
+
+  it('pauses the global hotkey while recording, so pressing the current combo records it', async () => {
+    render(<App api={fake.api} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    const field = screen.getByRole('button', { name: /Show\/hide hotkey/ });
+
+    await userEvent.click(field);
+    await waitFor(() => expect(fake.hotkeyPauses).toEqual([true]));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(fake.hotkeyPauses).toEqual([true, false]));
+
+    await userEvent.click(field);
+    await userEvent.keyboard('{Control>}{Alt>}{ }{/Alt}{/Control}'); // the current combo
+    await waitFor(() => expect(fake.hotkeyPauses).toEqual([true, false, true, false]));
+    expect((await fake.api.app.getSettings()).hotkey).toBe('Control+Alt+Space');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });
 
 describe('main → renderer events', () => {

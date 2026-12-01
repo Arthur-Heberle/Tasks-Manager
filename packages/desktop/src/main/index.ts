@@ -138,7 +138,11 @@ function start(): void {
     destroyDelayMs: DESTROY_HIDDEN_AFTER_MS,
     isQuitting: () => quitting,
     onUserClose: onFirstClose,
-    onVisibilityChange: () => tray?.refresh(),
+    onVisibilityChange: () => {
+      // A hidden window can't be recording a hotkey: never leave it paused.
+      if (!mainWindow.isVisible()) hotkey?.resume();
+      tray?.refresh();
+    },
   });
 
   widget = new WidgetWindow({
@@ -172,6 +176,16 @@ function start(): void {
     onSettingsChanged: applySettings,
     openTask: (id) => mainWindow.openTask(id),
     registerHotkey: (accelerator) => hotkey!.set(accelerator),
+    pauseHotkey: (paused) => {
+      if (paused) hotkey!.pause();
+      else if (!hotkey!.resume()) {
+        notify(
+          'Hotkey not available',
+          `${formatAccelerator(hotkey!.current ?? '')} was taken by another app. Pick another one in TaskBoard settings.`,
+          () => mainWindow.show(),
+        );
+      }
+    },
   };
   const handlers = createHandlers(deps);
   ipcMain.handle(IPC_CALL, (_event, method: unknown, args: unknown) => dispatch(deps, handlers, method, args));

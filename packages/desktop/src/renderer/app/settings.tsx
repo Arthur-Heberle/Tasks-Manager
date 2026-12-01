@@ -7,6 +7,8 @@ interface SettingsContextValue {
   update(patch: Partial<Settings>): Promise<void>;
   /** Registers a new global hotkey. Rejects if it is invalid or taken (the old one stays). */
   setHotkey(accelerator: string): Promise<void>;
+  /** Pauses the global hotkey while a new one is recorded (`false` resumes it). */
+  pauseHotkey(paused: boolean): Promise<void>;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -61,8 +63,19 @@ export function SettingsProvider({
     [api],
   );
 
+  const pauseHotkey = useCallback(
+    async (paused: boolean) => {
+      try {
+        await api.app.pauseHotkey(paused);
+      } catch (e) {
+        onError?.(e as Error);
+      }
+    },
+    [api, onError],
+  );
+
   return (
-    <SettingsContext.Provider value={{ settings, loaded, update, setHotkey }}>{children}</SettingsContext.Provider>
+    <SettingsContext.Provider value={{ settings, loaded, update, setHotkey, pauseHotkey }}>{children}</SettingsContext.Provider>
   );
 }
 

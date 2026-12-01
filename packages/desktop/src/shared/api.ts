@@ -111,6 +111,11 @@ export interface ApiMethods {
   'app.openTask': (id: string) => void;
   /** Registers a new global hotkey. Rejects (ValidationError) if it is invalid or taken; the old one stays. */
   'app.setHotkey': (accelerator: string) => Settings;
+  /**
+   * Pauses the global hotkey while Settings records a new one (Windows would otherwise catch the
+   * current combo before the window sees it). `false` re-registers it.
+   */
+  'app.pauseHotkey': (paused: boolean) => void;
 }
 
 export type ApiMethod = keyof ApiMethods;
@@ -146,6 +151,7 @@ export const API_METHODS: readonly ApiMethod[] = [
   'app.toggleWidget',
   'app.openTask',
   'app.setHotkey',
+  'app.pauseHotkey',
   ...MUTATING_METHODS,
 ];
 

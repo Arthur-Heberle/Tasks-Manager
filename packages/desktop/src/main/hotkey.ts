@@ -16,28 +16,52 @@ export interface Hotkey {
   set(accelerator: string): void;
   /** Like `set`, but returns false instead of throwing (used on startup). */
   trySet(accelerator: string): boolean;
+  /**
+   * Unregisters the hotkey but keeps it as `current` (used while Settings records a new combo).
+   * `set` while paused only checks that the new combo is free; `resume` registers it.
+   */
+  pause(): void;
+  /** Re-registers the paused hotkey. Returns false if another app took it meanwhile. */
+  resume(): boolean;
+  readonly paused: boolean;
   dispose(): void;
 }
 
 export function createHotkey(registry: ShortcutRegistry, onPress: () => void): Hotkey {
   let current: string | null = null;
+  let paused = false;
+  const tryRegister = (accelerator: string): boolean => {
+    try {
+      return registry.register(accelerator, onPress);
+    } catch {
+      return false;
+    }
+  };
   const hotkey: Hotkey = {
     get current() {
       return current;
     },
+    get paused() {
+      return paused;
+    },
     set(accelerator) {
       if (accelerator === current) return;
-      let ok = false;
-      try {
-        ok = registry.register(accelerator, onPress);
-      } catch {
-        ok = false;
-      }
-      if (!ok) {
+      if (!tryRegister(accelerator)) {
         throw new SettingsError(`${accelerator} is already used by another app or by Windows. Pick another one.`);
       }
-      if (current) registry.unregister(current);
+      if (paused) registry.unregister(accelerator); // only checked; `resume` registers it
+      else if (current) registry.unregister(current);
       current = accelerator;
+    },
+    pause() {
+      if (paused) return;
+      paused = true;
+      if (current) registry.unregister(current);
+    },
+    resume() {
+      if (!paused) return true;
+      paused = false;
+      return current ? tryRegister(current) : true;
     },
     trySet(accelerator) {
       try {
@@ -48,7 +72,8 @@ export function createHotkey(registry: ShortcutRegistry, onPress: () => void): H
       }
     },
     dispose() {
-      if (current) registry.unregister(current);
+      if (current && !paused) registry.unregister(current);
+      paused = false;
       current = null;
     },
   };
