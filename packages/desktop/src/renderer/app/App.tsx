@@ -29,7 +29,7 @@ function Providers({ api, views }: { api: TaskBoardApi; views: readonly ViewDefi
       <TaskDataProvider api={api} onError={onError}>
         <ConfirmProvider>
           <ViewStateProvider>
-            <Shell views={views} />
+            <Shell api={api} views={views} />
           </ViewStateProvider>
         </ConfirmProvider>
       </TaskDataProvider>
@@ -37,7 +37,8 @@ function Providers({ api, views }: { api: TaskBoardApi; views: readonly ViewDefi
   );
 }
 
-function Shell({ views }: { views: readonly ViewDefinition[] }) {
+function Shell({ api, views }: { api: TaskBoardApi; views: readonly ViewDefinition[] }) {
+  const showToast = useToast();
   const { settings, loaded, update } = useSettings();
   const { status, error, actions } = useTaskData();
   const { filters, setSearch, openTaskId } = useViewState();
@@ -103,6 +104,21 @@ function Shell({ views }: { views: readonly ViewDefinition[] }) {
                 }}
               />
             </label>
+            <button
+              className="icon-btn"
+              aria-label={t.export}
+              title={t.export}
+              onClick={async () => {
+                try {
+                  const path = await api.app.exportJson();
+                  if (path) showToast({ message: t.exported(path) });
+                } catch (e) {
+                  showToast({ message: (e as Error).message, tone: 'error' });
+                }
+              }}
+            >
+              <Icon name="export" />
+            </button>
             <button
               className="icon-btn"
               aria-label={t.settings.title}

@@ -1,3 +1,4 @@
+import { archiveView } from './archive/index.js';
 import { boardView } from './board/index.js';
 import type { ViewDefinition } from './types.js';
 
@@ -7,6 +8,7 @@ import type { ViewDefinition } from './types.js';
  */
 export const VIEWS: readonly ViewDefinition[] = [
   boardView,
+  archiveView,
 ];
 
 export function findView(id: string | undefined, views: readonly ViewDefinition[] = VIEWS): ViewDefinition {

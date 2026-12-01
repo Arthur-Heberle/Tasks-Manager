@@ -1363,3 +1363,49 @@ button {
   color: var(--muted);
   font-size: 13px;
 }
+
+/* ---------- archive ---------- */
+
+.archive {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 20px 24px;
+}
+
+.archive__empty {
+  margin: 40px auto;
+  max-width: 420px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.archive__list {
+  list-style: none;
+  margin: 0 auto;
+  padding: 0;
+  max-width: 860px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.archive__row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 16px;
+}
+
+.archive__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.archive__actions {
+  display: flex;
+  gap: 4px;
+}
