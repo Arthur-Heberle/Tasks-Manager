@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Priority } from '@taskboard/core';
-import { DEFAULT_SETTINGS, SWITCHERS, THEMES, WIDGET_OPACITY_MIN, type Settings } from '../shared/api.js';
+import { DEFAULT_SETTINGS, SWITCHERS, THEMES, WIDGET_MODES, WIDGET_OPACITY_MIN, type Settings } from '../shared/api.js';
 import { isValidAccelerator } from '../shared/hotkey.js';
 
 const PRIORITIES: readonly Priority[] = ['low', 'med', 'high'];
@@ -83,6 +83,8 @@ function isValid(key: keyof Settings, value: unknown): boolean {
     case 'widgetEnabled':
     case 'widgetShowDone':
       return typeof value === 'boolean';
+    case 'widgetMode':
+      return (WIDGET_MODES as readonly unknown[]).includes(value);
     case 'widgetOpacity':
       return typeof value === 'number' && value >= WIDGET_OPACITY_MIN && value <= 1;
     case 'categoryFilter':

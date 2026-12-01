@@ -103,6 +103,7 @@ export const t = {
     hotkeyReset: 'Reset',
     hotkeyRecording: 'Press the new keys… (Esc cancels)',
     hotkeyNeedsModifier: 'Use Ctrl, Alt or Win plus one key.',
+    widgetMode: 'Widget',
   },
 
   widget: {
@@ -113,6 +114,9 @@ export const t = {
     quickAdd: 'Add to Tasks…',
     empty: 'Nothing here. Add a task below.',
     open: (title: string) => `Open “${title}”`,
+    more: 'Widget options',
+    mode: 'Position',
+    modes: { 'on-desktop': 'On desktop', 'always-on-top': 'Always on top' },
   },
 
   confirm: 'Confirm',

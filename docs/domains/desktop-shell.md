@@ -69,21 +69,26 @@ in main on startup, then every hour, and whenever settings change. It only runs 
 - Placeholder icons in `packages/desktop/resources/` (`icon.png`, `tray.png`, `tray@2x.png`). Session 4
   must ship them (`extraResources`) and may replace them.
 
-## Desktop attach (widget on-desktop mode, not yet implemented)
-- New module `packages/desktop/src/main/desktop-attach.ts`, using `koffi` (FFI, no native build
-  step) to call Win32 `user32.dll`:
-  1. `FindWindowW("Progman")`, then `SendMessageTimeoutW(progman, 0x052C, …)` so Explorer spawns a `WorkerW`.
-  2. Find the window that hosts `SHELLDLL_DefView`. This must handle both layouts: before 24H2 it
-     is a top-level `WorkerW` sibling, and on 24H2+ the `WorkerW` is a child of `Progman`. Pick the
-     right parent from `EnumWindows`/`FindWindowExW`.
-  3. `SetParent(widgetHwnd, host)`. The HWND comes from `BrowserWindow.getNativeWindowHandle()`.
-- Re-attach when Explorer restarts (registered `TaskbarCreated` message, via `hookWindowMessage`) and
-  on `screen` `display-added/removed/metrics-changed`.
-- If any step fails: create the widget in `always-on-top` for this run and show one notification.
-- `widget-window.ts` picks the mode from `widgetMode`. On-desktop windows use `skipTaskbar: true` and
-  `alwaysOnTop: false`.
-- `koffi` is a dependency of `packages/desktop`. Session 4 packaging must include it (it ships
-  prebuilt binaries, so there's no electron-rebuild).
+## Desktop attach (widget on-desktop mode, session 4)
+- Module `packages/desktop/src/main/desktop-attach.ts`, using `koffi` 3.3.8 (FFI with prebuilt binaries, so there's
+  no native build step) to call Win32 `user32.dll`:
+  1. `FindWindowW("Progman")`, then `SendMessageTimeoutW(progman, 0x052C, …)`.
+  2. Host = the top-level window with a `SHELLDLL_DefView` child (`EnumWindows` + `FindWindowExW`). This covers both
+     layouts: a `WorkerW` before 24H2, `Progman` on 24H2+.
+  3. The host becomes the widget's **owner** (`SetWindowLongPtrW(GWLP_HWNDPARENT)`), not its parent. The widget is
+     sent to the bottom of the z-order (`HWND_BOTTOM`) on attach and on every `blur`.
+- **Why owner, not `SetParent`:** on Windows 11 build 26300, re-parenting into the host drew the window, but no mouse
+  or keyboard input reached it. The owner approach was checked live: it stays behind app windows, stays after
+  Win+D, and clicks, typing (quick-add), drag and resize all work. Clicking the widget brings it to the front
+  until it loses focus.
+- It **survives an Explorer restart** without disappearing (checked live). A 3 s watch still re-attaches if the
+  owner window is gone, and re-creates the widget if Windows destroyed it. Display changes need nothing extra,
+  because it stays a top-level window.
+- If attaching fails, the widget runs `always-on-top` for the rest of the run and one notification says so.
+- On-desktop windows use `skipTaskbar: true` and `alwaysOnTop: false`.
+- Widget bounds are saved as **content bounds**, and re-applied with `setContentBounds` right after the window is
+  created. At 150% scaling the constructor grows a frameless resizable window by 2–4 px, so the widget used to get
+  bigger on every launch (a session-3 bug, fixed in session 4).
 
 ## Depends on
 - core (services), reminders

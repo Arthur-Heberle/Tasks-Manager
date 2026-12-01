@@ -23,10 +23,9 @@ Setting `widgetMode` (see [desktop-shell](desktop-shell.md)):
   the widget window is re-created in the new mode with the same bounds.
 
 ### Known limitations (on-desktop)
-- The quick-add input may not get keyboard focus reliably on the desktop layer. If it doesn't,
-  the input is hidden in this mode, and the user adds tasks in the main window or with the hotkey.
-- It relies on an undocumented Windows technique (re-parenting into the desktop's
-  `WorkerW`/`SHELLDLL_DefView`), so a Windows update can break it. If attaching fails, the widget
+- Clicking the widget brings it in front of other windows until it loses focus; then it goes back behind them.
+- It relies on an undocumented Windows technique (making the desktop's `SHELLDLL_DefView` host window the
+  widget's owner, see [desktop-shell](desktop-shell.md)), so a Windows update can break it. If attaching fails, the widget
   falls back to always-on-top for that run and shows one notification.
 
 ## Out of scope
@@ -61,7 +60,9 @@ Setting `widgetMode` (see [desktop-shell](desktop-shell.md)):
 ## Decisions (desktop mode)
 - Both modes exist and can be switched. The default is `on-desktop`.
 - Desktop mode keeps the same card look (not transparent).
-
-## Open questions
-- Keep the opacity slider in on-desktop mode?
-- Should the default position change in on-desktop mode? Top-right may overlap desktop icons.
+- Session 4: the opacity slider stays in **both** modes.
+- Session 4: with no saved position, on-desktop opens at the **bottom-right** of the primary work area (always-on-top
+  stays top-right). Both modes share one saved position.
+- Session 4: the mode is switched from a **⋯ menu** in the widget header ("Position": On desktop / Always on top)
+  and from the Settings popover.
+- Session 4: quick-add works on the desktop layer (verified live), so the input is kept in both modes.

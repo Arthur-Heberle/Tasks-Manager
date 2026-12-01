@@ -1,13 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { DEFAULT_SETTINGS, WIDGET_OPACITY_MIN, type Settings, type Task, type TaskBoardApi } from '../../shared/api.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  DEFAULT_SETTINGS,
+  WIDGET_MODES,
+  WIDGET_OPACITY_MIN,
+  type Settings,
+  type Task,
+  type TaskBoardApi,
+} from '../../shared/api.js';
 import { t } from '../app/strings.js';
 import { Checkbox } from '../views/shared/Checkbox.js';
 import { formatDay, isOverdue } from '../views/shared/dates.js';
 import { Icon } from '../views/shared/Icon.js';
+import { Popover } from '../views/shared/Popover.js';
 import { TaskDataProvider, useTaskData } from '../views/useTaskData.js';
 import { widgetSections } from './order.js';
 
-/** The always-on-top widget: tasks of the default "Tasks" category, check off, quick-add. */
+/** The widget (on the desktop or always on top): tasks of the default "Tasks" category, check off, quick-add. */
 export function WidgetApp({ api }: { api: TaskBoardApi }) {
   const [error, setError] = useState<string | null>(null);
   const onError = useCallback((e: Error) => setError(e.message), []);
@@ -63,6 +71,8 @@ function Widget({
   const { tasks, defaultCategory, status, actions } = useTaskData();
   const { settings, update } = useWidgetSettings(api, onError);
   const [showOpacity, setShowOpacity] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const moreRef = useRef<HTMLButtonElement>(null);
   const [title, setTitle] = useState('');
   const sections = useMemo(
     () => widgetSections(tasks, defaultCategory?.id, settings.widgetShowDone),
@@ -102,6 +112,17 @@ function Widget({
             <Icon name="sliders" />
           </button>
           <button
+            ref={moreRef}
+            className={`icon-btn icon-btn--sm${menuOpen ? ' is-on' : ''}`}
+            aria-expanded={menuOpen}
+            aria-haspopup="dialog"
+            aria-label={t.widget.more}
+            title={t.widget.more}
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            <Icon name="more" />
+          </button>
+          <button
             className="icon-btn icon-btn--sm"
             aria-label={t.widget.close}
             title={t.widget.close}
@@ -111,6 +132,29 @@ function Widget({
           </button>
         </div>
       </header>
+
+      {menuOpen && (
+        <Popover anchor={moreRef.current} onClose={() => setMenuOpen(false)} align="end" label={t.widget.more}>
+          <fieldset className="widget__menu">
+            <legend>{t.widget.mode}</legend>
+            <div className="segmented">
+              {WIDGET_MODES.map((mode) => (
+                <button
+                  key={mode}
+                  aria-pressed={settings.widgetMode === mode}
+                  className={settings.widgetMode === mode ? 'is-on' : ''}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    void update({ widgetMode: mode });
+                  }}
+                >
+                  {t.widget.modes[mode]}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        </Popover>
+      )}
 
       {showOpacity && (
         <label className="widget__opacity">

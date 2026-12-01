@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { SWITCHERS, THEMES, type Priority } from '../../shared/api.js';
+import { SWITCHERS, THEMES, WIDGET_MODES, type Priority } from '../../shared/api.js';
 import { DEFAULT_HOTKEY, formatAccelerator } from '../../shared/hotkey.js';
 import { acceleratorFromEvent } from './hotkey.js';
 import { Popover } from '../views/shared/Popover.js';
@@ -71,6 +71,21 @@ export function SettingsPopover({ anchor, onClose }: { anchor: HTMLElement; onCl
           </label>
         </fieldset>
         <HotkeyField />
+        <fieldset>
+          <legend>{t.settings.widgetMode}</legend>
+          <div className="segmented">
+            {WIDGET_MODES.map((mode) => (
+              <button
+                key={mode}
+                aria-pressed={settings.widgetMode === mode}
+                className={settings.widgetMode === mode ? 'is-on' : ''}
+                onClick={() => void update({ widgetMode: mode })}
+              >
+                {t.widget.modes[mode]}
+              </button>
+            ))}
+          </div>
+        </fieldset>
         <fieldset>
           <legend>{t.settings.priorities}</legend>
           <div className="settings__prios">

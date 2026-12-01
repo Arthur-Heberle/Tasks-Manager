@@ -111,7 +111,7 @@ function applySettings(next: Settings, previous: Settings): void {
   if (next.autoArchiveDays !== previous.autoArchiveDays) runAutoArchive(next.autoArchiveDays);
   // How tasks look in other windows (e.g. priority labels) follows these settings.
   if (next.visiblePriorities.join() !== previous.visiblePriorities.join()) watch?.notify();
-  if (next.widgetEnabled) widget.open(next.widgetOpacity);
+  if (next.widgetEnabled) widget.open(next.widgetOpacity, next.widgetMode);
   else widget.close();
   if (next.widgetOpacity !== previous.widgetOpacity) widget.setOpacity(next.widgetOpacity);
   tray?.refresh();
@@ -154,6 +154,11 @@ function start(): void {
       settings.set({ widgetEnabled: false });
       tray?.refresh();
     },
+    onDesktopModeFailed: () =>
+      notify(
+        'Widget is on top instead',
+        "Windows didn't let TaskBoard put the widget on the desktop, so it floats on top for now.",
+      ),
   });
 
   watch = startDataWatch(() => board.getDataVersion(), emitDataChanged);
@@ -215,7 +220,7 @@ function start(): void {
       ),
   });
 
-  if (settings.get().widgetEnabled) widget.open(settings.get().widgetOpacity);
+  if (settings.get().widgetEnabled) widget.open(settings.get().widgetOpacity, settings.get().widgetMode);
   if (!process.argv.includes(HIDDEN_ARG)) mainWindow.show();
 }
 

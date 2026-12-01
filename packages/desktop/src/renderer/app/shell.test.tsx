@@ -76,6 +76,18 @@ describe('hotkey recording', () => {
   });
 });
 
+describe('widget mode in settings', () => {
+  it('switches between on-desktop and always-on-top', async () => {
+    render(<App api={fake.api} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    const onTop = screen.getByRole('button', { name: 'Always on top' });
+    expect(screen.getByRole('button', { name: 'On desktop' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(onTop);
+    await waitFor(async () => expect((await fake.api.app.getSettings()).widgetMode).toBe('always-on-top'));
+    expect(onTop).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
 describe('main → renderer events', () => {
   it('onOpenTask opens the task drawer', async () => {
     const task = fake.board.tasks.create({ title: 'From a notification' });

@@ -80,6 +80,22 @@ export function createWindowStateStore(filePath: string): WindowStateStore {
  * Returns `saved` if enough of it is on one of the screens (`workAreas`) to grab it again:
  * at least 64×32 px of its top part. Otherwise null (e.g. the monitor it was on is gone).
  */
+const WIDGET_SIZE = { width: 280, height: 360 };
+const WIDGET_MARGIN = 16;
+
+/**
+ * Where the widget opens when no position is saved: top-right when always-on-top, bottom-right on the
+ * desktop (desktop icons fill from the top-left, and often also sit at the top-right).
+ */
+export function defaultWidgetBounds(workArea: Bounds, mode: 'on-desktop' | 'always-on-top'): Bounds {
+  const x = workArea.x + workArea.width - WIDGET_SIZE.width - WIDGET_MARGIN;
+  const y =
+    mode === 'on-desktop'
+      ? workArea.y + workArea.height - WIDGET_SIZE.height - WIDGET_MARGIN
+      : workArea.y + WIDGET_MARGIN;
+  return { ...WIDGET_SIZE, x, y };
+}
+
 export function visibleBounds<B extends Bounds>(saved: B | undefined, workAreas: readonly Bounds[]): B | null {
   if (!saved) return null;
   const top: Bounds = { x: saved.x, y: saved.y, width: saved.width, height: Math.min(saved.height, 40) };

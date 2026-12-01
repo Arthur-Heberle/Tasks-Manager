@@ -9,7 +9,7 @@ import { HIDDEN_ARG, createAutoStart, type LoginItems } from './autostart.js';
 import { createHotkey, type ShortcutRegistry } from './hotkey.js';
 import { createHandlers, dispatch, type IpcDeps } from './ipc.js';
 import { createSettingsStore } from './settings.js';
-import { createWindowStateStore, parseWindowState, visibleBounds } from './window-state.js';
+import { createWindowStateStore, defaultWidgetBounds, parseWindowState, visibleBounds } from './window-state.js';
 
 let dir: string;
 let board: TaskBoard;
@@ -64,10 +64,27 @@ describe('settings (session 3 keys)', () => {
     expect(() => store.set({ categoryFilter: [''] })).toThrow(/Invalid value/);
   });
 
+  it('widgetMode defaults to on-desktop and only accepts the two modes', () => {
+    const file = join(dir, 'settings.json');
+    const store = createSettingsStore(file);
+    expect(store.get().widgetMode).toBe('on-desktop');
+    store.set({ widgetMode: 'always-on-top' });
+    expect(createSettingsStore(file).get().widgetMode).toBe('always-on-top');
+    expect(() => store.set({ widgetMode: 'floating' as never })).toThrow(/Invalid value/);
+  });
+
   it('drops invalid values found in the file', () => {
     const file = join(dir, 'settings.json');
     writeFileSync(file, JSON.stringify({ hotkey: 'Shift+A', widgetOpacity: 5, categoryFilter: 'x' }));
     expect(createSettingsStore(file).get()).toEqual(DEFAULT_SETTINGS);
+  });
+});
+
+describe('widget default position', () => {
+  const area = { x: 48, y: 0, width: 1232, height: 720 }; // taskbar on the left
+  it('is top-right when always on top and bottom-right on the desktop', () => {
+    expect(defaultWidgetBounds(area, 'always-on-top')).toEqual({ x: 984, y: 16, width: 280, height: 360 });
+    expect(defaultWidgetBounds(area, 'on-desktop')).toEqual({ x: 984, y: 344, width: 280, height: 360 });
   });
 });
 

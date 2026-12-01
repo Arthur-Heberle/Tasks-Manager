@@ -117,6 +117,16 @@ describe('widget UI', () => {
     await waitFor(async () => expect((await fake.api.app.getSettings()).widgetEnabled).toBe(false));
   });
 
+  it('the options menu switches the widget mode', async () => {
+    render(<WidgetApp api={fake.api} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Widget options' }));
+    const menu = screen.getByRole('dialog', { name: 'Widget options' });
+    expect(within(menu).getByRole('button', { name: 'On desktop' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(within(menu).getByRole('button', { name: 'Always on top' }));
+    await waitFor(async () => expect((await fake.api.app.getSettings()).widgetMode).toBe('always-on-top'));
+    expect(screen.queryByRole('dialog', { name: 'Widget options' })).toBeNull();
+  });
+
   it('opacity slider saves the setting', async () => {
     render(<WidgetApp api={fake.api} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Opacity' }));

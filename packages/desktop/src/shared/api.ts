@@ -38,6 +38,10 @@ export type Theme = (typeof THEMES)[number];
 export const SWITCHERS = ['tabs', 'sidebar'] as const;
 export type Switcher = (typeof SWITCHERS)[number];
 
+export const WIDGET_MODES = ['on-desktop', 'always-on-top'] as const;
+/** `on-desktop`: behind app windows, above the wallpaper. `always-on-top`: floats above other windows. */
+export type WidgetMode = (typeof WIDGET_MODES)[number];
+
 export interface Settings {
   theme: Theme;
   /** How the view switcher is shown. */
@@ -50,8 +54,10 @@ export interface Settings {
   visiblePriorities: Priority[];
   /** Global show/hide hotkey (Electron accelerator). Changed only through `app.setHotkey`. */
   hotkey: string;
-  /** Whether the always-on-top widget is open. Changed through `app.toggleWidget`. */
+  /** Whether the widget is open. Changed through `app.toggleWidget`. */
   widgetEnabled: boolean;
+  /** Where the widget lives. Changing it re-creates the widget window in the new mode. */
+  widgetMode: WidgetMode;
   /** The widget also lists done tasks. */
   widgetShowDone: boolean;
   /** Widget window opacity, 0.4–1. */
@@ -68,6 +74,7 @@ export const DEFAULT_SETTINGS: Settings = {
   visiblePriorities: ['high'],
   hotkey: DEFAULT_HOTKEY,
   widgetEnabled: false,
+  widgetMode: 'on-desktop',
   widgetShowDone: false,
   widgetOpacity: 1,
   categoryFilter: [],

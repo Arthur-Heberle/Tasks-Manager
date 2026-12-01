@@ -171,3 +171,17 @@ body {
   color: var(--ink);
   font: inherit;
 }
+
+.widget__menu {
+  border: 0;
+  margin: 0;
+  padding: 8px;
+  display: grid;
+  gap: 6px;
+}
+
+.widget__menu legend {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 0 0 4px;
+}
