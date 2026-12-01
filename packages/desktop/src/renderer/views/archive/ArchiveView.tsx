@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { t } from '../../app/strings.js';
 import { useToast } from '../../app/toast.js';
 import { formatStamp } from '../shared/dates.js';
@@ -16,11 +17,38 @@ export function ArchiveView() {
   const confirm = useConfirm();
   const showToast = useToast();
   const list = filterTasks(archived, filters);
+  const [purging, setPurging] = useState(false);
+
+  /** Deletes every task currently listed (respects the filter chips and search). */
+  const purgeShown = async () => {
+    const ids = list.map((task) => task.id);
+    const filtered = ids.length !== archived.length;
+    const ok = await confirm(t.archive.purgeAllConfirm(ids.length, filtered), {
+      confirmLabel: t.archive.purge,
+      danger: true,
+    });
+    if (!ok) return;
+    setPurging(true);
+    let deleted = 0;
+    // One by one through the existing tasks.purge; a failure shows an error toast and the rest continue.
+    for (const id of ids) if (await actions.purgeTask(id)) deleted++;
+    setPurging(false);
+    if (deleted > 0) showToast({ message: t.archive.purgedAll(deleted) });
+  };
 
   return (
     <div className="board-view">
       <div className="toolbar">
         <FilterChips />
+        {list.length > 0 && (
+          <button
+            className="btn btn--sm btn--ghost btn--danger-text archive__purge-all"
+            disabled={purging}
+            onClick={() => void purgeShown()}
+          >
+            <Icon name="trash" size={14} /> {t.archive.purgeAll(list.length)}
+          </button>
+        )}
       </div>
       <div className="archive">
         {archived.length === 0 ? (

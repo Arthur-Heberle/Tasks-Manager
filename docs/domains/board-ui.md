@@ -45,7 +45,8 @@ the shared `useTaskData()` hook and the shared `TaskCard`, drawer and filter com
   (list + add). Clicking the card body opens the detail drawer.
 - **Drawer:** all fields. Due is date-only and saved as 09:00 local. Reminder is date + time. Description
   and notes are rendered markdown with an Edit toggle and a live preview. Any note (me or claude) can be edited or deleted.
-- **Archive:** a registered view (Restore / Delete permanently with confirm). Archiving from the
+- **Archive:** a registered view (Restore / Delete permanently with confirm; a **Delete all (N)** button in the
+  toolbar permanently deletes every task currently shown, respecting the filter chips and search, after one confirm). Archiving from the
   board shows an "Archived · Undo" toast.
 - **Filter chips:** multi-select + All. Quick-add uses the single selected chip's category, else Tasks.
 - **Category management:** "+" chip, right-click / ⋯ on a chip (name, short label, color, delete), and a

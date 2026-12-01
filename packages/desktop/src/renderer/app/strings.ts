@@ -84,6 +84,12 @@ export const t = {
     purgeConfirm: (title: string) => `Delete “${title}” permanently? This also deletes its notes and can't be undone.`,
     archivedOn: (when: string) => `Archived ${when}`,
     purged: 'Task deleted permanently',
+    purgeAll: (n: number) => `Delete all (${n})`,
+    purgeAllConfirm: (n: number, filtered: boolean) =>
+      `Delete ${n === 1 ? 'this archived task' : `${filtered ? 'these' : 'all'} ${n} archived tasks`} permanently? ` +
+      `This also deletes their notes and can't be undone.` +
+      (filtered ? ' Only the tasks shown by the current filter are deleted.' : ''),
+    purgedAll: (n: number) => `${n} task${n === 1 ? '' : 's'} deleted permanently`,
   },
 
   export: 'Export JSON',

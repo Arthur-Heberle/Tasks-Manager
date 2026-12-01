@@ -56,6 +56,48 @@ describe('archive view', () => {
     expect(fake.board.notes.listForTask(task.id)).toEqual([]);
   });
 
+  it('"Delete all" empties the archive after confirming', async () => {
+    const ids = ['one', 'two', 'three'].map((title) => {
+      const task = fake.board.tasks.create({ title });
+      fake.board.tasks.delete(task.id);
+      return task.id;
+    });
+    const active = fake.board.tasks.create({ title: 'still active' });
+    render(<App api={fake.api} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete all (3)' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm' });
+    expect(dialog).toHaveTextContent('Delete all 3 archived tasks permanently?');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(ids.every((id) => fake.board.tasks.get(id))).toBe(true);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete all (3)' }));
+    const again = await screen.findByRole('dialog', { name: 'Confirm' });
+    await userEvent.click(within(again).getByRole('button', { name: 'Delete permanently' }));
+    await waitFor(() => expect(ids.map((id) => fake.board.tasks.get(id))).toEqual([null, null, null]));
+    expect(await screen.findByText('3 tasks deleted permanently')).toBeInTheDocument();
+    expect(await screen.findByText(/The archive is empty/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Delete all/ })).toBeNull();
+    expect(fake.board.tasks.get(active.id)).not.toBeNull();
+  });
+
+  it('"Delete all" only deletes what the filter shows', async () => {
+    const work = fake.board.categories.findByName('Work')!;
+    const report = fake.board.tasks.create({ title: 'Report', categoryId: work.id });
+    const groceries = fake.board.tasks.create({ title: 'Groceries' });
+    fake.board.tasks.delete(report.id);
+    fake.board.tasks.delete(groceries.id);
+    render(<App api={fake.api} />);
+    await screen.findByRole('button', { name: 'Delete all (2)' });
+    const chips = screen.getByRole('toolbar', { name: 'Filter by category' });
+    await userEvent.click(within(chips).getByRole('button', { name: 'Work' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete all (1)' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm' });
+    expect(dialog).toHaveTextContent('Only the tasks shown by the current filter are deleted.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete permanently' }));
+    await waitFor(() => expect(fake.board.tasks.get(report.id)).toBeNull());
+    expect(fake.board.tasks.get(groceries.id)).not.toBeNull();
+  });
+
   it('shows tasks archived by another process live', async () => {
     const task = fake.board.tasks.create({ title: 'archived by claude' });
     render(<App api={fake.api} />);
