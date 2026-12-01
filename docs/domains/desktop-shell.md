@@ -85,6 +85,9 @@ in main on startup, then every hour, and whenever settings change. It only runs 
 - "Start with Windows" is **on** by default: the first run of the installed app registers it (`--hidden`).
 - The hidden main window is destroyed **about 1 minute** after hiding (quick hide/show stays instant).
   Restored: size, position, maximized, last view and the category filter. Search and the open drawer reset.
+- Hardware acceleration is **disabled** (`app.disableHardwareAcceleration()`) to meet the tray RAM target.
+  Measured: about 104 MB (hidden start) / 140 MB (after the window was destroyed) with the GPU on, and 67 MB
+  with it off. Hotkey reopen took about 0.16 s.
 - The first time the window is closed, one notification says TaskBoard is still running in the tray.
 - Tray "New task" shows the window on the Board and focuses the To do quick-add. Idea kept for later:
   a small separate quick-add popup that doesn't open the board.
