@@ -14,6 +14,9 @@ while the desktop app is closed.
 - **Easy interaction first**: drag tasks, check them off, quick-add.
 - **Kanban board**: columns To do / Doing / Done, with drag & drop. It is the first of several
   planned **dashboards (views)**. The UI is built so new dashboards can be added easily.
+- **Roadmap**: a second dashboard. Dated tasks and milestones on one horizontal timeline (Day / Week / Month),
+  with its own saved category filter. Drag to change dates, click a task to expand it (description, subtasks),
+  Ctrl+click / Shift+click to select several and change them together.
 - **Categories**: a permanent main category **Tasks** plus Study, Work, Personal… (user-defined,
   with colors and an editable short label like `sdy`, shown on cards when the full name doesn't fit) and multi-select filter
   chips. Deleting a category moves its tasks to **Tasks**.

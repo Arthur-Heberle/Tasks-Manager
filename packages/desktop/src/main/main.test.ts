@@ -44,6 +44,15 @@ describe('settings store', () => {
     expect(store.get()).toEqual(DEFAULT_SETTINGS);
   });
 
+  it('saves the Roadmap filter (deduplicated) and zoom; rejects an unknown zoom', () => {
+    const file = join(dir, 'settings.json');
+    const store = createSettingsStore(file);
+    expect(store.get()).toMatchObject({ roadmapCategoryFilter: [], roadmapZoom: 'week' });
+    store.set({ roadmapCategoryFilter: ['a', 'b', 'a'], roadmapZoom: 'month' });
+    expect(createSettingsStore(file).get()).toMatchObject({ roadmapCategoryFilter: ['a', 'b'], roadmapZoom: 'month' });
+    expect(() => store.set({ roadmapZoom: 'year' as never })).toThrow(/roadmapZoom/);
+  });
+
   it('ignores a corrupt file and invalid keys in it', () => {
     const file = join(dir, 'settings.json');
     writeFileSync(file, '{not json');

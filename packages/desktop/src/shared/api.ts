@@ -53,6 +53,9 @@ export const WIDGET_MODES = ['on-desktop', 'always-on-top'] as const;
 /** `on-desktop`: behind app windows, above the wallpaper. `always-on-top`: floats above other windows. */
 export type WidgetMode = (typeof WIDGET_MODES)[number];
 
+export const ROADMAP_ZOOMS = ['day', 'week', 'month'] as const;
+export type RoadmapZoom = (typeof ROADMAP_ZOOMS)[number];
+
 export interface Settings {
   theme: Theme;
   /** How the view switcher is shown. */
@@ -75,6 +78,10 @@ export interface Settings {
   widgetOpacity: number;
   /** Category filter chips selected in the main window (restored after the window is re-created). */
   categoryFilter: string[];
+  /** The Roadmap's own category filter (independent from the Board's). */
+  roadmapCategoryFilter: string[];
+  /** Roadmap time scale. */
+  roadmapZoom: RoadmapZoom;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -89,6 +96,8 @@ export const DEFAULT_SETTINGS: Settings = {
   widgetShowDone: false,
   widgetOpacity: 1,
   categoryFilter: [],
+  roadmapCategoryFilter: [],
+  roadmapZoom: 'week',
 };
 
 export const WIDGET_OPACITY_MIN = 0.4;

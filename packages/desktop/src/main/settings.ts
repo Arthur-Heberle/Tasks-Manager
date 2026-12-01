@@ -1,7 +1,15 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Priority } from '@taskboard/core';
-import { DEFAULT_SETTINGS, SWITCHERS, THEMES, WIDGET_MODES, WIDGET_OPACITY_MIN, type Settings } from '../shared/api.js';
+import {
+  DEFAULT_SETTINGS,
+  ROADMAP_ZOOMS,
+  SWITCHERS,
+  THEMES,
+  WIDGET_MODES,
+  WIDGET_OPACITY_MIN,
+  type Settings,
+} from '../shared/api.js';
 import { isValidAccelerator } from '../shared/hotkey.js';
 
 const PRIORITIES: readonly Priority[] = ['low', 'med', 'high'];
@@ -87,7 +95,10 @@ function isValid(key: keyof Settings, value: unknown): boolean {
       return (WIDGET_MODES as readonly unknown[]).includes(value);
     case 'widgetOpacity':
       return typeof value === 'number' && value >= WIDGET_OPACITY_MIN && value <= 1;
+    case 'roadmapZoom':
+      return (ROADMAP_ZOOMS as readonly unknown[]).includes(value);
     case 'categoryFilter':
+    case 'roadmapCategoryFilter':
       return (
         Array.isArray(value) &&
         value.length <= 200 &&
@@ -100,7 +111,7 @@ function assign(settings: Settings, key: keyof Settings, value: unknown): void {
   const normalized =
     key === 'visiblePriorities'
       ? PRIORITIES.filter((p) => (value as Priority[]).includes(p))
-      : key === 'categoryFilter'
+      : key === 'categoryFilter' || key === 'roadmapCategoryFilter'
         ? [...new Set(value as string[])]
         : value;
   (settings as unknown as Record<string, unknown>)[key] = normalized;
@@ -111,5 +122,6 @@ function clone(settings: Settings): Settings {
     ...settings,
     visiblePriorities: [...settings.visiblePriorities],
     categoryFilter: [...settings.categoryFilter],
+    roadmapCategoryFilter: [...settings.roadmapCategoryFilter],
   };
 }

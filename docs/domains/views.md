@@ -39,6 +39,28 @@ without changing existing ones.
   `settings.lastView`.
 - All UI text is in `app/strings.ts`.
 
+## Roadmap view (`views/roadmap/`)
+The second dashboard, between Board and Archive. It needed new data (subtasks, milestones, bulk task
+actions), which was agreed with the user and added to the domains + IPC contract first.
+- **Contents**: tasks **with a due date** (done ones dimmed, archived ones hidden) and every
+  [milestone](milestones.md), on **one horizontal time axis**. Overlapping items stack into rows, colored by
+  category. Milestones are ◆ markers in a band above the tasks, with a dashed line down the timeline.
+  A line marks today.
+- **Zoom**: Day / Week / Month (`settings.roadmapZoom`). It opens scrolled to today; "Today" scrolls back.
+- **Filter**: its own category chips (`FilterChips` with `selected` / `onToggle` / `onClear`), saved in
+  `settings.roadmapCategoryFilter`, independent from the Board's. The header search applies too.
+- **Click** a task to expand it in place: due date, category, milestone, priority, description (markdown),
+  the [subtask](subtasks.md) checklist (tick, edit notes) and "Open details" (the detail drawer).
+  Click a milestone to edit it (title, date, category, description, delete). "New milestone" creates one.
+- **Drag** an item along the axis to change its date. It snaps to whole days and keeps the time of day.
+- **Select**: Ctrl+click toggles an item; Shift+click selects the range in date order from the last
+  clicked item (Ctrl+Shift adds the range). Tasks and milestones can be mixed. Esc clears.
+- **With a selection**: dragging any selected item moves all of them by the same number of days; the bar
+  offers Mark done, Priority, Category (tasks and milestones), Milestone (link / unlink tasks) and Archive
+  (tasks archived with Undo; selected milestones deleted after a confirm). Delete key = Archive.
+- A milestone follows a linked task that is dragged past it (domain rule, see milestones).
+- Pure helpers: `timeline.ts` (day ↔ x, range, ticks, row packing, drag snapping) and `selection.ts`.
+
 ## Decisions (session 2)
 - Saved custom views: no. Future dashboards: undecided.
 
@@ -57,4 +79,4 @@ without changing existing ones.
 
 ## Open questions
 - Which dashboards come after the Kanban (e.g. list, calendar, per-category, stats)? Deferred: the
-  user will decide later. Registered so far: Board, Archive.
+  user will decide later. Registered so far: Board, Roadmap, Archive.

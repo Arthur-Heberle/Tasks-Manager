@@ -8,13 +8,24 @@ import { Modal } from './Dialog.js';
 import { Icon } from './Icon.js';
 import { Popover } from './Popover.js';
 
+export interface FilterChipsProps {
+  /** Selected category ids (empty = All). Default: the shared filter from `useViewState()`. */
+  selected?: ReadonlySet<string>;
+  onToggle?: (id: string) => void;
+  onClear?: () => void;
+}
+
 /**
  * Category filter: "All" plus one chip per category (multi-select). Right-click or ⋯ edits a
- * category, "+" creates one, the sliders button opens the Manage dialog.
+ * category, "+" creates one, the sliders button opens the Manage dialog. A view can pass its own
+ * selection (e.g. the Roadmap's independent filter); otherwise the shared one is used.
  */
-export function FilterChips() {
+export function FilterChips({ selected, onToggle, onClear }: FilterChipsProps = {}) {
   const { categories, actions } = useTaskData();
-  const { filters, toggleCategory, clearCategories } = useViewState();
+  const shared = useViewState();
+  const selectedIds = selected ?? shared.filters.categoryIds;
+  const toggleCategory = onToggle ?? shared.toggleCategory;
+  const clearCategories = onClear ?? shared.clearCategories;
   const [menu, setMenu] = useState<{ category: Category; anchor: HTMLElement } | null>(null);
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
@@ -31,11 +42,11 @@ export function FilterChips() {
 
   return (
     <div className="chips" role="toolbar" aria-label={t.filterByCategory}>
-      <button className="chip" aria-pressed={filters.categoryIds.size === 0} onClick={clearCategories}>
+      <button className="chip" aria-pressed={selectedIds.size === 0} onClick={clearCategories}>
         {t.allCategories}
       </button>
       {categories.map((c) => {
-        const on = filters.categoryIds.has(c.id);
+        const on = selectedIds.has(c.id);
         return (
           <span key={c.id} className={`chip-wrap${on ? ' is-on' : ''}`}>
             <button

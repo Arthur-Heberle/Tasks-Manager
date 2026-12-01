@@ -1066,6 +1066,321 @@ button {
   border-color: var(--focus);
 }
 
+/* ---------- roadmap ---------- */
+
+.roadmap-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.roadmap-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.roadmap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 8px 20px 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--lane);
+}
+
+.roadmap__canvas {
+  position: relative;
+}
+
+.roadmap__axis {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--lane);
+  border-bottom: 1px solid var(--line);
+}
+
+.roadmap__tick {
+  position: absolute;
+  top: 0;
+  padding: 7px 0 0 6px;
+  font-size: 11.5px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.roadmap__tick.is-major {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.roadmap__grid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--line);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.roadmap__grid.is-major {
+  border-left-color: var(--line-strong);
+  opacity: 1;
+}
+
+.roadmap__today {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  border-left: 2px solid var(--focus);
+  pointer-events: none;
+}
+
+.roadmap__hint {
+  margin: 6px 20px 10px;
+  font-size: 12px;
+}
+
+.roadmap__mline {
+  position: absolute;
+  bottom: 0;
+  border-left: 1px dashed;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.rm-milestone {
+  position: absolute;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 150px;
+  height: 22px;
+  padding: 0 8px 0 2px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: none;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: grab;
+  touch-action: none;
+}
+
+.rm-milestone:hover {
+  background: var(--hover);
+}
+
+.rm-milestone__diamond {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-left: 2px;
+  transform: rotate(45deg);
+  border-radius: 2px;
+}
+
+.rm-milestone__title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rm-task {
+  position: absolute;
+  z-index: 2;
+  width: 190px;
+  border-radius: var(--r-ctl);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--cat);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.rm-task__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px 0 4px;
+  cursor: grab;
+  touch-action: none;
+  border-radius: var(--r-ctl);
+}
+
+.rm-task__head:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.rm-task__dot {
+  display: none;
+}
+
+.rm-task__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+
+.rm-task__subs {
+  flex: none;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rm-task__ms {
+  flex: none;
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.rm-task--done {
+  opacity: 0.55;
+}
+
+.rm-task--done .rm-task__title {
+  text-decoration: line-through;
+}
+
+.rm-task--open {
+  z-index: 4;
+  width: 340px;
+  opacity: 1;
+  box-shadow: var(--shadow-lift);
+}
+
+.rm-task.is-selected,
+.rm-milestone.is-selected {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.rm-task.is-dragging,
+.rm-milestone.is-dragging {
+  z-index: 5;
+  cursor: grabbing;
+  box-shadow: var(--shadow-lift);
+}
+
+.rm-task__body {
+  max-height: 400px;
+  overflow-y: auto;
+  padding: 4px 12px 10px;
+  border-top: 1px solid var(--line);
+  cursor: default;
+}
+
+.rm-task__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 6px 0;
+}
+
+.rm-task__meta .prio {
+  margin: 0;
+}
+
+.rm-task__section h4 {
+  margin: 8px 0 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.rm-task__desc {
+  font-size: 13px;
+}
+
+.rm-task__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.bulkbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 20px 0;
+  padding: 6px 8px 6px 12px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--focus);
+}
+
+.bulkbar__count {
+  font-size: 13px;
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.input--sm {
+  height: 28px;
+  font-size: 13px;
+  padding: 0 6px;
+}
+
+.milestone-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.milestone-form__row {
+  display: flex;
+  gap: 12px;
+}
+
+.milestone-form__row > * {
+  flex: 1;
+}
+
+.milestone-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.milestone-form__field .input {
+  color: var(--ink);
+  font-size: 13.5px;
+}
+
+.milestone-form__field textarea.input {
+  height: auto;
+  padding: 8px 10px;
+  resize: vertical;
+}
+
+.milestone-form__linked {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.milestone-form__delete {
+  margin-right: auto;
+}
+
 /* ---------- markdown ---------- */
 
 .md > :first-child {
