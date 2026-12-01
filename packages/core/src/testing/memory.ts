@@ -4,6 +4,8 @@ import type { CategoryRepository } from '../domains/categories/repository.js';
 import type { Note } from '../domains/notes/model.js';
 import type { NoteRepository } from '../domains/notes/repository.js';
 import type { ReminderKind } from '../domains/reminders/model.js';
+import type { Subtask } from '../domains/subtasks/model.js';
+import type { SubtaskRepository } from '../domains/subtasks/repository.js';
 import type { ReminderRepository } from '../domains/reminders/repository.js';
 import { TASK_STATUSES, type Task, type TaskFilter, type TaskStatus } from '../domains/tasks/model.js';
 import type { TaskRepository } from '../domains/tasks/repository.js';
@@ -14,6 +16,7 @@ export function createMemoryRepositories(options: { seed?: boolean } = {}): Repo
   const categories = new Map<string, Category>();
   const tasks = new Map<string, Task>();
   const notes = new Map<string, Note>();
+  const subtasks = new Map<string, Subtask>();
   const sent = new Map<string, string>();
   const sentKey = (taskId: string, kind: ReminderKind) => `${taskId}:${kind}`;
 
@@ -60,6 +63,7 @@ export function createMemoryRepositories(options: { seed?: boolean } = {}): Repo
     delete(id) {
       tasks.delete(id);
       for (const note of [...notes.values()]) if (note.taskId === id) notes.delete(note.id);
+      for (const sub of [...subtasks.values()]) if (sub.taskId === id) subtasks.delete(sub.id);
       sent.delete(sentKey(id, 'remind'));
       sent.delete(sentKey(id, 'due'));
     },
@@ -94,7 +98,34 @@ export function createMemoryRepositories(options: { seed?: boolean } = {}): Repo
     markSent: (taskId, kind, sentFor) => void sent.set(sentKey(taskId, kind), sentFor),
   };
 
-  return { tasks: taskRepo, categories: categoryRepo, notes: noteRepo, reminders: reminderRepo };
+  const subtaskRepo: SubtaskRepository = {
+    get: (id) => clone(subtasks.get(id)),
+    listForTask: (taskId) =>
+      [...subtasks.values()]
+        .filter((s) => s.taskId === taskId)
+        .sort((a, b) => a.position - b.position)
+        .map((s) => ({ ...s })),
+    countsByTask() {
+      const out: Record<string, { done: number; total: number }> = {};
+      for (const s of subtasks.values()) {
+        const c = (out[s.taskId] ??= { done: 0, total: 0 });
+        c.total += 1;
+        if (s.done) c.done += 1;
+      }
+      return out;
+    },
+    insert: (s) => void subtasks.set(s.id, { ...s }),
+    update: (s) => void subtasks.set(s.id, { ...s }),
+    delete: (id) => void subtasks.delete(id),
+  };
+
+  return {
+    tasks: taskRepo,
+    categories: categoryRepo,
+    notes: noteRepo,
+    reminders: reminderRepo,
+    subtasks: subtaskRepo,
+  };
 }
 
 function clone<T extends object>(value: T | undefined): T | null {

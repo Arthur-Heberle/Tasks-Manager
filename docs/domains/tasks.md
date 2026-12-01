@@ -66,6 +66,8 @@ Repository interface: `TaskRepository` (implemented in persistence).
 Every task is shown with a **square checkbox with rounded corners** to mark it as done
 (see [board-ui](board-ui.md) and [widget](widget.md)). Checking it calls `complete(id)`.
 Unchecking a done task calls `uncomplete(id)`, which moves it to **`doing`**.
+Ticking the last open [subtask](subtasks.md) completes the task too; unticking a subtask of a done task
+uncompletes it.
 
 ## Decisions
 - Default priority: `med`.

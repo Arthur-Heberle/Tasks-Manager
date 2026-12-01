@@ -155,6 +155,49 @@ describe('board through the shared building blocks', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('drawer subtasks: add, tick (last one completes the task), note, delete; card shows the counter', async () => {
+    const task = fake.board.tasks.create({ title: 'Steps' });
+    render(<App api={fake.api} />);
+    await userEvent.click(await card('Steps'));
+    const drawer = await screen.findByRole('dialog', { name: 'Steps' });
+    const add = within(drawer).getByRole('textbox', { name: 'Add subtask' });
+    await userEvent.type(add, 'one{Enter}');
+    await userEvent.type(add, 'two{Enter}');
+    await waitFor(() => expect(fake.board.subtasks.listForTask(task.id)).toHaveLength(2));
+    expect(within(await card('Steps')).getByLabelText('0 of 2 subtasks done')).toBeInTheDocument();
+
+    await userEvent.click(await within(drawer).findByRole('checkbox', { name: 'Mark subtask “one” as done' }));
+    await waitFor(() => expect(within(screen.getByRole('article', { name: 'Steps' })).getByLabelText('1 of 2 subtasks done')).toBeInTheDocument());
+    expect(fake.board.tasks.get(task.id)!.status).toBe('todo');
+    await userEvent.click(within(drawer).getByRole('checkbox', { name: 'Mark subtask “two” as done' }));
+    await waitFor(() => expect(fake.board.tasks.get(task.id)!.status).toBe('done'));
+
+    const [one] = fake.board.subtasks.listForTask(task.id);
+    const row = drawer.querySelector(`[data-subtask-id="${one!.id}"]`) as HTMLElement;
+    await userEvent.click(within(row).getByRole('button', { name: 'Note' }));
+    await userEvent.type(within(row).getByRole('textbox', { name: 'Note' }), 'check page 3');
+    await userEvent.click(add);
+    await waitFor(() => expect(fake.board.subtasks.get(one!.id)!.note).toBe('check page 3'));
+
+    await userEvent.click(within(row).getByRole('button', { name: 'Delete subtask' }));
+    await waitFor(() => expect(fake.board.subtasks.listForTask(task.id).map((s) => s.title)).toEqual(['two']));
+  });
+
+  it('drawer subtasks update live when Claude ticks one', async () => {
+    const task = fake.board.tasks.create({ title: 'Live' });
+    const sub = fake.board.subtasks.add(task.id, 'remote step');
+    render(<App api={fake.api} />);
+    await userEvent.click(await card('Live'));
+    const drawer = await screen.findByRole('dialog', { name: 'Live' });
+    const box = await within(drawer).findByRole('checkbox', { name: 'Mark subtask “remote step” as done' });
+    expect(box).toHaveAttribute('aria-checked', 'false');
+    act(() => void fake.external((b) => b.subtasks.setDone(sub.id, true)));
+    expect(await within(drawer).findByRole('checkbox', { name: 'Mark subtask “remote step” as not done' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  });
+
   it('archiving from the drawer shows an Undo toast that restores the task', async () => {
     const task = fake.board.tasks.create({ title: 'Oops' });
     render(<App api={fake.api} />);

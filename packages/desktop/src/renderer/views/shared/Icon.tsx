@@ -1,6 +1,8 @@
 /** Small stroke icons (24-unit grid, drawn at 16px by default). */
 const PATHS = {
   board: 'M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+  checklist: 'M4 7l2 2 3-3M12 8h8M4 15l2 2 3-3M12 16h8',
   archive: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
   settings:

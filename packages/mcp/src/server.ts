@@ -9,6 +9,7 @@ import {
   type Category,
   type Note,
   type Services,
+  type Subtask,
   type Task,
 } from '@taskboard/core';
 import { z } from 'zod';
@@ -45,6 +46,16 @@ function noteView(note: Note) {
     author: note.author,
     created_at: note.createdAt,
     updated_at: note.updatedAt,
+  };
+}
+
+function subtaskView(s: Subtask) {
+  return {
+    id: s.id,
+    title: s.title,
+    note: s.note,
+    done: s.done,
+    position: s.position,
   };
 }
 
@@ -127,11 +138,15 @@ export function createTaskBoardServer(board: Services, version = '0.1.0'): McpSe
     'get_task',
     {
       title: 'Get task',
-      description: 'Get one task with its notes (oldest first).',
+      description: 'Get one task with its subtasks (in order) and its notes (oldest first).',
       inputSchema: { id },
       annotations: READ,
     },
-    handle((a) => ({ ...view(requireTask(a.id)), notes: board.notes.listForTask(a.id).map(noteView) })),
+    handle((a) => ({
+      ...view(requireTask(a.id)),
+      subtasks: board.subtasks.listForTask(a.id).map(subtaskView),
+      notes: board.notes.listForTask(a.id).map(noteView),
+    })),
   );
 
   server.registerTool(
@@ -245,6 +260,56 @@ export function createTaskBoardServer(board: Services, version = '0.1.0'): McpSe
       annotations: WRITE,
     },
     handle((a) => noteView(board.notes.add(a.id, a.body, 'claude'))),
+  );
+
+  server.registerTool(
+    'add_subtask',
+    {
+      title: 'Add subtask',
+      description: "Add a checklist subtask to the bottom of a task's subtask list.",
+      inputSchema: { id, title: z.string().min(1) },
+      annotations: WRITE,
+    },
+    handle((a) => subtaskView(board.subtasks.add(a.id, a.title))),
+  );
+
+  server.registerTool(
+    'update_subtask',
+    {
+      title: 'Update subtask',
+      description:
+        'Edit a subtask. Only the given fields change. note: null clears it. done: true ticks it; ticking the last open subtask completes the task, and unticking a subtask of a done task moves the task back to doing.',
+      inputSchema: {
+        subtask_id: z.string().min(1).describe('Subtask id (from get_task)'),
+        title: z.string().min(1).optional(),
+        note: z.string().nullable().optional().describe('Plain text or markdown, or null to clear'),
+        done: z.boolean().optional(),
+      },
+      annotations: { ...WRITE, idempotentHint: true },
+    },
+    handle((a) => {
+      if (a.title !== undefined || a.note !== undefined) {
+        board.subtasks.update(a.subtask_id, { title: a.title, note: a.note });
+      }
+      if (a.done !== undefined) return subtaskView(board.subtasks.setDone(a.subtask_id, a.done));
+      const subtask = board.subtasks.get(a.subtask_id);
+      if (!subtask) throw new NotFoundError('Subtask', a.subtask_id);
+      return subtaskView(subtask);
+    }),
+  );
+
+  server.registerTool(
+    'delete_subtask',
+    {
+      title: 'Delete subtask',
+      description: 'Permanently delete a subtask.',
+      inputSchema: { subtask_id: z.string().min(1).describe('Subtask id (from get_task)') },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    handle((a) => {
+      board.subtasks.delete(a.subtask_id);
+      return { ok: true, subtask_id: a.subtask_id, deleted: true };
+    }),
   );
 
   server.registerTool(

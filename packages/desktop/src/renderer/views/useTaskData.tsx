@@ -4,6 +4,7 @@ import type {
   Note,
   NoteAuthor,
   Snapshot,
+  Subtask,
   Task,
   TaskBoardApi,
   TaskStatus,
@@ -33,6 +34,14 @@ export interface TaskActions {
   updateNote(noteId: string, body: string): Promise<Note | undefined>;
   deleteNote(noteId: string): Promise<boolean>;
 
+  listSubtasks(taskId: string): Promise<Subtask[]>;
+  addSubtask(taskId: string, title: string): Promise<Subtask | undefined>;
+  updateSubtask(...a: Args<Api['subtasks']['update']>): Promise<Subtask | undefined>;
+  /** Ticking the last open subtask completes the task; unticking on a done task moves it to Doing. */
+  setSubtaskDone(id: string, done: boolean): Promise<Subtask | undefined>;
+  moveSubtask(id: string, position: number): Promise<Subtask | undefined>;
+  deleteSubtask(id: string): Promise<boolean>;
+
   refresh(): Promise<void>;
 }
 
@@ -46,7 +55,7 @@ export interface TaskData extends Snapshot {
   actions: TaskActions;
 }
 
-const EMPTY: Snapshot = { tasks: [], archived: [], categories: [], noteCounts: {} };
+const EMPTY: Snapshot = { tasks: [], archived: [], categories: [], noteCounts: {}, subtaskCounts: {} };
 
 const TaskDataContext = createContext<TaskData | null>(null);
 
@@ -156,6 +165,20 @@ export function TaskDataProvider({ api, onError, children }: TaskDataProviderPro
       addNote: (taskId, body, author = 'me') => run(() => api.notes.add(taskId, body, author)),
       updateNote: (noteId, body) => run(() => api.notes.update(noteId, body)),
       deleteNote: (noteId) => ok(() => api.notes.delete(noteId)),
+
+      listSubtasks: async (taskId) => {
+        try {
+          return await api.subtasks.listForTask(taskId);
+        } catch (e) {
+          onErrorRef.current?.(e as Error);
+          return [];
+        }
+      },
+      addSubtask: (taskId, title) => run(() => api.subtasks.add(taskId, title)),
+      updateSubtask: (id, patch) => run(() => api.subtasks.update(id, patch)),
+      setSubtaskDone: (id, done) => run(() => api.subtasks.setDone(id, done)),
+      moveSubtask: (id, position) => run(() => api.subtasks.move(id, position)),
+      deleteSubtask: (id) => ok(() => api.subtasks.delete(id)),
 
       refresh,
     };

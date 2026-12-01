@@ -2,6 +2,7 @@ import type { Repositories } from '../services.js';
 import { SqliteCategoryRepository } from './category.sqlite-repository.js';
 import type { Db } from './db.js';
 import { SqliteNoteRepository } from './note.sqlite-repository.js';
+import { SqliteSubtaskRepository } from './subtask.sqlite-repository.js';
 import { SqliteReminderRepository } from './reminder.sqlite-repository.js';
 import { SqliteTaskRepository } from './task.sqlite-repository.js';
 
@@ -11,6 +12,7 @@ export function createRepositories(db: Db): Repositories {
     categories: new SqliteCategoryRepository(db),
     notes: new SqliteNoteRepository(db),
     reminders: new SqliteReminderRepository(db),
+    subtasks: new SqliteSubtaskRepository(db),
   };
 }
 

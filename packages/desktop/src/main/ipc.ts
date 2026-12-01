@@ -49,6 +49,7 @@ export function snapshot(board: TaskBoard): Snapshot {
     archived,
     categories: board.categories.list(),
     noteCounts,
+    subtaskCounts: board.subtasks.countsByTask(),
   };
 }
 
@@ -84,6 +85,13 @@ export function createHandlers(deps: IpcDeps): Handlers {
     'notes.listForTask': (taskId) => board.notes.listForTask(taskId),
     'notes.update': (noteId, body) => board.notes.update(noteId, body),
     'notes.delete': (noteId) => board.notes.delete(noteId),
+
+    'subtasks.listForTask': (taskId) => board.subtasks.listForTask(taskId),
+    'subtasks.add': (taskId, title) => board.subtasks.add(taskId, title),
+    'subtasks.update': (id, patch) => board.subtasks.update(id, patch),
+    'subtasks.setDone': (id, done) => board.subtasks.setDone(id, done),
+    'subtasks.move': (id, position) => board.subtasks.move(id, position),
+    'subtasks.delete': (id) => board.subtasks.delete(id),
 
     'app.getSettings': () => settings.get(),
     'app.setSettings': (patch) => {

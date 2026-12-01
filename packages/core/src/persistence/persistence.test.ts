@@ -13,6 +13,7 @@ import { IN_MEMORY, getDataVersion, openDatabase, sqliteTransactor } from './db.
 import { createRepositories } from './index.js';
 import { schemaVersion } from './migrations/index.js';
 import { migration001Initial } from './migrations/001-initial.js';
+import { migration002CategoryAbbreviation } from './migrations/002-category-abbreviation.js';
 import Database from 'better-sqlite3';
 
 serviceSuite('sqlite', (now) => {
@@ -50,7 +51,7 @@ describe('persistence (file database)', () => {
     a.close();
 
     const b = createServices(dbPath, { backup: false });
-    expect(schemaVersion(b.db)).toBe(2);
+    expect(schemaVersion(b.db)).toBe(3);
     expect(b.categories.list().map((c) => c.name)).toEqual(['Tasks', 'Personal', 'Work']);
     b.close();
   });
@@ -67,7 +68,7 @@ describe('persistence (file database)', () => {
     v1.close();
 
     const s = createServices(dbPath, { backup: false });
-    expect(schemaVersion(s.db)).toBe(2);
+    expect(schemaVersion(s.db)).toBe(3);
     expect(Object.fromEntries(s.categories.list().map((c) => [c.name, c.abbreviation]))).toEqual({
       Inbox: 'inb',
       'Gym Time': 'gym',
@@ -99,13 +100,35 @@ describe('persistence (file database)', () => {
     mcp.close();
   });
 
-  it('purging a task cascades notes and reminder state at the DB level', () => {
+  it('migration 003 adds subtasks to an existing v2 database with tasks', () => {
+    const v2 = new Database(dbPath);
+    v2.exec('CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)');
+    v2.transaction(() => {
+      migration001Initial.up(v2);
+      migration002CategoryAbbreviation.up(v2);
+      v2.prepare("INSERT INTO schema_migrations VALUES (1, 'initial', '2026-01-01'), (2, 'abbr', '2026-01-01')").run();
+      v2.prepare(`INSERT INTO tasks (id, title, category_id, position, created_at, updated_at)
+        SELECT 'old', 'old task', id, 0, '2026-01-01', '2026-01-01' FROM categories WHERE is_default = 1`).run();
+    })();
+    v2.close();
+
+    const s = createServices(dbPath, { backup: false });
+    expect(schemaVersion(s.db)).toBe(3);
+    expect(s.tasks.get('old')!.title).toBe('old task');
+    s.subtasks.add('old', 'step');
+    expect(s.subtasks.countsByTask()).toEqual({ old: { done: 0, total: 1 } });
+    s.close();
+  });
+
+  it('purging a task cascades notes, subtasks and reminder state at the DB level', () => {
     const s = createServices(dbPath, { backup: false });
     const t = s.tasks.create({ title: 'x', remindAt: '2026-01-01T00:00:00Z' });
     s.notes.add(t.id, 'n', 'claude');
+    s.subtasks.add(t.id, 'step');
     s.reminders.markSent(t.id, 'remind');
     s.tasks.purge(t.id);
     expect(s.db.prepare('SELECT COUNT(*) AS n FROM task_notes').get()).toEqual({ n: 0 });
+    expect(s.db.prepare('SELECT COUNT(*) AS n FROM subtasks').get()).toEqual({ n: 0 });
     expect(s.db.prepare('SELECT COUNT(*) AS n FROM reminders_sent').get()).toEqual({ n: 0 });
     s.close();
   });
@@ -136,13 +159,15 @@ describe('persistence (file database)', () => {
     const s = createServices(dbPath, { backup: false });
     const t = s.tasks.create({ title: 'archived one' });
     s.notes.add(t.id, 'note', 'me');
+    s.subtasks.add(t.id, 'step');
     s.tasks.delete(t.id);
     const data = s.exportJson();
-    expect(data).toMatchObject({ app: 'TaskBoard', schemaVersion: 2 });
+    expect(data).toMatchObject({ app: 'TaskBoard', schemaVersion: 3 });
     expect(data.categories).toHaveLength(4);
     expect(data.tasks.map((x) => x.title)).toEqual(['archived one']);
     expect(data.tasks[0]!.archivedAt).not.toBeNull();
     expect(data.notes.map((n) => n.body)).toEqual(['note']);
+    expect(data.subtasks.map((x) => [x.title, x.done])).toEqual([['step', false]]);
     expect(() => JSON.stringify(data)).not.toThrow();
     s.close();
   });

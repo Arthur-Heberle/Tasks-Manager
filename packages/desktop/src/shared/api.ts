@@ -10,15 +10,18 @@ import type {
   Note,
   NoteAuthor,
   Priority,
+  Subtask,
+  SubtaskCount,
   Task,
   TaskFilter,
   TaskStatus,
   UpdateCategoryPatch,
+  UpdateSubtaskPatch,
   UpdateTaskPatch,
 } from '@taskboard/core';
 import { DEFAULT_HOTKEY } from './hotkey.js';
 
-export type { Category, Note, NoteAuthor, Priority, Task, TaskStatus };
+export type { Category, Note, NoteAuthor, Priority, Subtask, SubtaskCount, Task, TaskStatus };
 
 /** Everything a view needs in one round trip. */
 export interface Snapshot {
@@ -30,6 +33,8 @@ export interface Snapshot {
   categories: Category[];
   /** Number of notes per task id (tasks without notes are omitted). */
   noteCounts: Record<string, number>;
+  /** Done / total subtasks per task id (tasks without subtasks are omitted). */
+  subtaskCounts: Record<string, SubtaskCount>;
 }
 
 export const THEMES = ['system', 'light', 'dark'] as const;
@@ -108,6 +113,13 @@ export interface ApiMethods {
   'notes.update': (noteId: string, body: string) => Note;
   'notes.delete': (noteId: string) => void;
 
+  'subtasks.listForTask': (taskId: string) => Subtask[];
+  'subtasks.add': (taskId: string, title: string) => Subtask;
+  'subtasks.update': (id: string, patch: UpdateSubtaskPatch) => Subtask;
+  'subtasks.setDone': (id: string, done: boolean) => Subtask;
+  'subtasks.move': (id: string, position: number) => Subtask;
+  'subtasks.delete': (id: string) => void;
+
   'app.getSettings': () => Settings;
   'app.setSettings': (patch: Partial<Settings>) => Settings;
   /** Opens a Save dialog and writes the JSON export. Returns the saved path, or null if cancelled. */
@@ -143,6 +155,11 @@ export const MUTATING_METHODS: ReadonlySet<ApiMethod> = new Set<ApiMethod>([
   'notes.add',
   'notes.update',
   'notes.delete',
+  'subtasks.add',
+  'subtasks.update',
+  'subtasks.setDone',
+  'subtasks.move',
+  'subtasks.delete',
 ]);
 
 export const API_METHODS: readonly ApiMethod[] = [
@@ -152,6 +169,7 @@ export const API_METHODS: readonly ApiMethod[] = [
   'categories.list',
   'categories.getDefault',
   'notes.listForTask',
+  'subtasks.listForTask',
   'app.getSettings',
   'app.setSettings',
   'app.exportJson',
@@ -190,6 +208,7 @@ export interface TaskBoardApi {
   tasks: Group<'tasks'>;
   categories: Group<'categories'>;
   notes: Group<'notes'>;
+  subtasks: Group<'subtasks'>;
   app: Group<'app'>;
   /**
    * Called when the data changed (own writes or another process such as the MCP server), and when

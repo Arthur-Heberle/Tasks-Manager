@@ -37,6 +37,7 @@ criteria, so a single Claude session can be handed one domain and build it on it
 | tasks | domain | [tasks.md](domains/tasks.md) |
 | categories | domain | [categories.md](domains/categories.md) |
 | notes | domain | [notes.md](domains/notes.md) |
+| subtasks | domain | [subtasks.md](domains/subtasks.md) |
 | reminders | domain + desktop runner | [reminders.md](domains/reminders.md) |
 | persistence | infrastructure | [persistence.md](domains/persistence.md) |
 | desktop-shell | adapter (Electron main) | [desktop-shell.md](domains/desktop-shell.md) |
@@ -55,6 +56,7 @@ packages/
       tasks/        model.ts, service.ts, repository.ts (interface)
       categories/   model.ts, service.ts, repository.ts
       notes/        model.ts, service.ts, repository.ts
+      subtasks/     model.ts, service.ts, repository.ts
       reminders/    model.ts, service.ts (pure "what is due" rules)
     src/persistence/
       db.ts, migrations/, *.sqlite-repository.ts

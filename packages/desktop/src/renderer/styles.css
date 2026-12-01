@@ -915,6 +915,157 @@ button {
   border-color: var(--focus);
 }
 
+/* ---------- subtasks ---------- */
+
+.badge--complete {
+  color: var(--low-fg);
+}
+
+.subtasks {
+  display: flex;
+  flex-direction: column;
+}
+
+.subtasks__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.subtask {
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+}
+
+.subtask--dragging {
+  position: relative;
+  z-index: 1;
+  box-shadow: var(--shadow-lift);
+}
+
+.subtask__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 2px;
+}
+
+.subtask__grip {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  cursor: grab;
+  opacity: 0;
+}
+
+.subtask:hover .subtask__grip,
+.subtask__grip:focus-visible {
+  opacity: 1;
+}
+
+.subtask__title {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--r-ctl);
+  background: none;
+  color: var(--ink);
+  font-size: 13.5px;
+}
+
+.subtask__title:hover:not(:disabled) {
+  border-color: var(--line);
+}
+
+.subtask__title:focus {
+  outline: none;
+  border-color: var(--focus);
+  background: var(--surface);
+}
+
+.subtask--done .subtask__title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.subtask__tools {
+  display: flex;
+  opacity: 0;
+}
+
+.subtask:hover .subtask__tools,
+.subtask__tools:focus-within,
+.subtask__tools .is-on {
+  opacity: 1;
+}
+
+.subtask__tools .is-on {
+  color: var(--focus);
+}
+
+.subtask__note {
+  display: block;
+  width: calc(100% - 44px);
+  margin: 2px 0 6px 44px;
+  resize: vertical;
+  padding: 6px 8px;
+  border-radius: var(--r-ctl);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.subtask__note:focus {
+  outline: none;
+  border-color: var(--focus);
+}
+
+.subtask__note-preview {
+  margin: 0 0 6px 44px;
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.subtasks__add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding-left: 24px;
+  color: var(--faint);
+}
+
+.subtasks__add-input {
+  flex: 1;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-ctl);
+  background: none;
+  color: var(--ink);
+  font-size: 13.5px;
+}
+
+.subtasks__add-input:focus {
+  outline: none;
+  border-style: solid;
+  border-color: var(--focus);
+}
+
 /* ---------- markdown ---------- */
 
 .md > :first-child {

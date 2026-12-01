@@ -20,6 +20,8 @@ while the desktop app is closed.
 - **Mark as done** with a square checkbox with rounded corners on every task.
 - **Task details**: title, description (markdown), priority, due date, reminder, and a notes history
   (written by the user or by Claude). Notes also open in a flyout that slides out of the card.
+- **Subtasks**: a checklist inside each task (title, done, one optional note). Cards and the widget show a
+  `2/5` counter. Ticking the last subtask completes the task; unticking one on a done task moves it to Doing.
 - **Search**, quick-add (`Ctrl+N`) and full keyboard use.
 - **Archive**: deleting archives a task (with Undo). Done tasks are auto-archived after N days
   (default 7). The Archive view restores or deletes permanently. JSON export of everything.

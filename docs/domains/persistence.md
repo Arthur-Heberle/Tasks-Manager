@@ -27,7 +27,7 @@ At most one category has `is_default = 1` (the permanent **Tasks** category, see
 - `createRepositories(db) → { tasks, categories, notes, reminders }`
 - `getDataVersion(db) → number`
 - `backupIfNeeded(db, backupDir, keep = 7) → string | null` (path of the new backup, if made)
-- `exportJson(db) → object` (all categories, tasks incl. archived, notes)
+- `exportJson(db) → object` (all categories, tasks incl. archived, notes, subtasks)
 
 ## Depends on
 - domain repository interfaces
@@ -50,6 +50,8 @@ At most one category has `is_default = 1` (the permanent **Tasks** category, see
 - `001-initial`: tables + seed categories.
 - `002-category-abbreviation` (session 2): adds `categories.abbreviation`. Seeds get `tsk` / `sdy` / `wrk` / `prs`
   (matched by original name). Other categories get the first 3 letters/digits, lowercased.
+- `003-subtasks-milestones`: adds the `subtasks` and `milestones` tables and `tasks.milestone_id`
+  (`ON DELETE SET NULL`). Subtasks cascade when their task is purged.
 
 ## Decisions
 - Daily automatic backups (keep 7) and a JSON export (no import).

@@ -29,24 +29,37 @@ describe('taskboard MCP server', () => {
     return { isError: res.isError === true, text, json: res.isError ? undefined : JSON.parse(text) };
   }
 
-  it('exposes the 9 tools with the right annotations', async () => {
+  it('exposes the 12 tools with the right annotations', async () => {
     const { tools } = await client.listTools();
     const byName = Object.fromEntries(tools.map((t) => [t.name, t.annotations]));
     expect(Object.keys(byName).sort()).toEqual([
       'add_note',
+      'add_subtask',
       'complete_task',
       'create_task',
+      'delete_subtask',
       'delete_task',
       'get_task',
       'list_categories',
       'list_tasks',
       'move_task',
+      'update_subtask',
       'update_task',
     ]);
     for (const read of ['list_tasks', 'get_task', 'list_categories']) {
       expect(byName[read]?.readOnlyHint).toBe(true);
     }
-    for (const write of ['create_task', 'update_task', 'move_task', 'complete_task', 'add_note', 'delete_task']) {
+    for (const write of [
+      'create_task',
+      'update_task',
+      'move_task',
+      'complete_task',
+      'add_note',
+      'delete_task',
+      'add_subtask',
+      'update_subtask',
+      'delete_subtask',
+    ]) {
       expect(byName[write]?.readOnlyHint).toBe(false);
     }
     expect(byName.delete_task?.destructiveHint).toBe(true);
@@ -92,6 +105,29 @@ describe('taskboard MCP server', () => {
     const got = (await call('get_task', { id: t.id })).json;
     expect(got.notes).toHaveLength(1);
     expect(got.notes[0]).toMatchObject({ body: 'Did the thing', author: 'claude' });
+  });
+
+  it('subtasks: add, edit, tick (auto-completes the task), untick, delete', async () => {
+    const t = (await call('create_task', { title: 'x' })).json;
+    const a = (await call('add_subtask', { id: t.id, title: 'step a' })).json;
+    const b = (await call('add_subtask', { id: t.id, title: 'step b' })).json;
+    expect(a).toMatchObject({ title: 'step a', note: null, done: false, position: 0 });
+
+    expect((await call('update_subtask', { subtask_id: a.id, note: 'careful' })).json).toMatchObject({ note: 'careful' });
+    await call('update_subtask', { subtask_id: a.id, done: true });
+    expect(board.tasks.get(t.id)!.status).toBe('todo');
+    expect((await call('update_subtask', { subtask_id: b.id, done: true, title: 'step B' })).json).toMatchObject({
+      title: 'step B',
+      done: true,
+    });
+    expect(board.tasks.get(t.id)!.status).toBe('done');
+    await call('update_subtask', { subtask_id: b.id, done: false });
+    expect(board.tasks.get(t.id)!.status).toBe('doing');
+
+    expect((await call('delete_subtask', { subtask_id: a.id })).json).toEqual({ ok: true, subtask_id: a.id, deleted: true });
+    const got = (await call('get_task', { id: t.id })).json;
+    expect(got.subtasks.map((s: { title: string }) => s.title)).toEqual(['step B']);
+    expect((await call('update_subtask', { subtask_id: 'nope' })).text).toMatch(/Subtask not found: nope/);
   });
 
   it('delete_task archives; include_archived shows it again', async () => {

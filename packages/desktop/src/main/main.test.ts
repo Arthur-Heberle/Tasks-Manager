@@ -135,6 +135,10 @@ describe('ipc', () => {
     await api.data.snapshot();
     expect(onMutation).toHaveBeenCalledTimes(3);
     expect(MUTATING_METHODS.has('tasks.purge')).toBe(true);
+    for (const m of ['subtasks.add', 'subtasks.update', 'subtasks.setDone', 'subtasks.move', 'subtasks.delete'] as const) {
+      expect(MUTATING_METHODS.has(m)).toBe(true);
+    }
+    expect(MUTATING_METHODS.has('subtasks.listForTask')).toBe(false);
   });
 
   it('snapshot splits archived tasks and counts notes', async () => {
@@ -148,6 +152,7 @@ describe('ipc', () => {
     expect(snap.tasks.map((t) => t.title)).toEqual(['a']);
     expect(snap.archived.map((t) => t.title)).toEqual(['b']);
     expect(snap.noteCounts).toEqual({ [a.id]: 2 });
+    expect(snap.subtaskCounts).toEqual({});
     expect(snap.categories[0]).toMatchObject({ isDefault: true, abbreviation: 'tsk' });
   });
 

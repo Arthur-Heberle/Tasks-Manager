@@ -12,7 +12,7 @@ import { useViewState } from '../viewState.js';
 
 /** Archived tasks (manual or auto-archived), newest first. Restore or delete permanently. */
 export function ArchiveView() {
-  const { archived, categoryById, noteCounts, actions } = useTaskData();
+  const { archived, categoryById, noteCounts, subtaskCounts, actions } = useTaskData();
   const { filters, openTask } = useViewState();
   const confirm = useConfirm();
   const showToast = useToast();
@@ -63,6 +63,7 @@ export function ArchiveView() {
                   task={task}
                   category={categoryById.get(task.categoryId)}
                   noteCount={noteCounts[task.id] ?? 0}
+                  subtaskCount={subtaskCounts[task.id]}
                   readOnly
                   onOpen={() => openTask(task.id)}
                   onToggleDone={() => {}}

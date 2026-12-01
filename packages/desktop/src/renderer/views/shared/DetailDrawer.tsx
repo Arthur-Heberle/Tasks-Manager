@@ -14,6 +14,7 @@ import {
 import { Icon } from './Icon.js';
 import { MarkdownEditor, MarkdownView } from './Markdown.js';
 import { NotesPanel } from './NotesPanel.js';
+import { SubtasksPanel } from './SubtasksPanel.js';
 
 const STATUSES: TaskStatus[] = ['todo', 'doing', 'done'];
 const PRIORITIES: Priority[] = ['low', 'med', 'high'];
@@ -232,6 +233,13 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
           ) : (
             <p className="muted">{t.drawer.noDescription}</p>
           )}
+        </section>
+
+        <section className="drawer__section">
+          <div className="drawer__section-head">
+            <h3>{t.subtasks.title}</h3>
+          </div>
+          <SubtasksPanel taskId={task.id} readOnly={isArchived} />
         </section>
 
         <section className="drawer__section">

@@ -253,6 +253,84 @@ export function serviceSuite(label: string, make: (now: () => Date) => Services)
       });
     });
 
+    describe('subtasks', () => {
+      it('adds at the bottom, edits title and note, reorders and deletes', () => {
+        const t = s.tasks.create({ title: 'x' });
+        const a = s.subtasks.add(t.id, ' a ');
+        const b = s.subtasks.add(t.id, 'b');
+        const c = s.subtasks.add(t.id, 'c');
+        expect(a).toMatchObject({ title: 'a', note: null, done: false, position: 0 });
+        expect(s.subtasks.listForTask(t.id).map((x) => x.title)).toEqual(['a', 'b', 'c']);
+
+        expect(s.subtasks.update(b.id, { title: 'B', note: 'remember' })).toMatchObject({ title: 'B', note: 'remember' });
+        expect(s.subtasks.update(b.id, { note: '  ' }).note).toBeNull();
+
+        s.subtasks.move(c.id, 0);
+        expect(s.subtasks.listForTask(t.id).map((x) => [x.title, x.position])).toEqual([
+          ['c', 0],
+          ['a', 1],
+          ['B', 2],
+        ]);
+        s.subtasks.delete(a.id);
+        expect(s.subtasks.listForTask(t.id).map((x) => [x.title, x.position])).toEqual([
+          ['c', 0],
+          ['B', 1],
+        ]);
+      });
+
+      it('counts done / total per task', () => {
+        const t = s.tasks.create({ title: 'x' });
+        const u = s.tasks.create({ title: 'y' });
+        const a = s.subtasks.add(t.id, 'a');
+        s.subtasks.add(t.id, 'b');
+        s.subtasks.setDone(a.id, true);
+        expect(s.subtasks.countsByTask()).toEqual({ [t.id]: { done: 1, total: 2 } });
+        expect(s.subtasks.countsByTask()[u.id]).toBeUndefined();
+      });
+
+      it('ticking the last open subtask completes the task; unticking moves it back to doing', () => {
+        const t = s.tasks.create({ title: 'x' });
+        const a = s.subtasks.add(t.id, 'a');
+        const b = s.subtasks.add(t.id, 'b');
+        s.subtasks.setDone(a.id, true);
+        expect(s.tasks.get(t.id)!.status).toBe('todo');
+        s.subtasks.setDone(b.id, true);
+        expect(s.tasks.get(t.id)!.status).toBe('done');
+        expect(s.tasks.get(t.id)!.completedAt).not.toBeNull();
+
+        s.subtasks.setDone(a.id, false);
+        expect(s.tasks.get(t.id)).toMatchObject({ status: 'doing', completedAt: null });
+      });
+
+      it('unticking on a task that is not done leaves its status alone', () => {
+        const t = s.tasks.create({ title: 'x' });
+        const a = s.subtasks.add(t.id, 'a');
+        s.subtasks.add(t.id, 'b');
+        s.subtasks.setDone(a.id, true);
+        s.subtasks.setDone(a.id, false);
+        expect(s.tasks.get(t.id)!.status).toBe('todo');
+      });
+
+      it('purging a task removes its subtasks', () => {
+        const t = s.tasks.create({ title: 'x' });
+        s.subtasks.add(t.id, 'a');
+        s.tasks.purge(t.id);
+        expect(s.subtasks.listForTask(t.id)).toEqual([]);
+        expect(s.subtasks.countsByTask()).toEqual({});
+      });
+
+      it('fails clearly for missing task or subtask, empty title, bad position', () => {
+        const t = s.tasks.create({ title: 'x' });
+        expect(() => s.subtasks.add('missing', 'a')).toThrow(/Task not found: missing/);
+        expect(() => s.subtasks.add(t.id, '  ')).toThrow(/title is required/);
+        const a = s.subtasks.add(t.id, 'a');
+        expect(() => s.subtasks.update(a.id, { title: '' })).toThrow(/title is required/);
+        expect(() => s.subtasks.move(a.id, -1)).toThrow(/position/);
+        expect(() => s.subtasks.setDone('missing', true)).toThrow(/not found/);
+        expect(() => s.subtasks.delete('missing')).toThrow(/not found/);
+      });
+    });
+
     describe('reminders', () => {
       it('fires remind and due once each, oldest first, including missed ones', () => {
         const t = s.tasks.create({

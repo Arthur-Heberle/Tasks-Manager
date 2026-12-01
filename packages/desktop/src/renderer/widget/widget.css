@@ -127,6 +127,14 @@ body {
   flex: none;
 }
 
+.wrow__subs {
+  flex: none;
+  font-size: 11px;
+  line-height: 20px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .wrow__due {
   flex: none;
   font-size: 12px;

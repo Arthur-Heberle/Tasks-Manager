@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState, type HTMLAttributes, type Ref, type RefObject } from 'react';
-import type { Category, Task } from '../../../shared/api.js';
+import type { Category, SubtaskCount, Task } from '../../../shared/api.js';
 import { useSettings } from '../../app/settings.js';
 import { t } from '../../app/strings.js';
 import { formatDay, isOverdue } from './dates.js';
@@ -11,6 +11,8 @@ export interface TaskCardProps extends Omit<HTMLAttributes<HTMLElement>, 'onTogg
   task: Task;
   category: Category | undefined;
   noteCount: number;
+  /** Done / total subtasks; no badge when absent. */
+  subtaskCount?: SubtaskCount;
   onToggleDone: (done: boolean) => void;
   onOpen: () => void;
   /** Disables the checkbox and notes (e.g. in the archive). */
@@ -29,6 +31,7 @@ export function TaskCard({
   task,
   category,
   noteCount,
+  subtaskCount,
   onToggleDone,
   onOpen,
   readOnly = false,
@@ -111,6 +114,16 @@ export function TaskCard({
         {task.description?.trim() && (
           <span className="badge badge--icon" title={t.hasDescription} aria-label={t.hasDescription}>
             <Icon name="text" size={12} />
+          </span>
+        )}
+        {subtaskCount && subtaskCount.total > 0 && (
+          <span
+            className={`badge${subtaskCount.done === subtaskCount.total ? ' badge--complete' : ''}`}
+            title={t.subtasks.count(subtaskCount.done, subtaskCount.total)}
+            aria-label={t.subtasks.count(subtaskCount.done, subtaskCount.total)}
+          >
+            <Icon name="checklist" size={12} />
+            {subtaskCount.done}/{subtaskCount.total}
           </span>
         )}
         {noteCount > 0 && (

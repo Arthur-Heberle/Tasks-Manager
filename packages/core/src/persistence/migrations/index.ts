@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3';
 import { migration001Initial } from './001-initial.js';
 import { migration002CategoryAbbreviation } from './002-category-abbreviation.js';
+import { migration003SubtasksMilestones } from './003-subtasks-milestones.js';
 
 export interface Migration {
   version: number;
@@ -9,7 +10,11 @@ export interface Migration {
 }
 
 /** Append new migrations here. Never edit one that has shipped. */
-export const MIGRATIONS: readonly Migration[] = [migration001Initial, migration002CategoryAbbreviation];
+export const MIGRATIONS: readonly Migration[] = [
+  migration001Initial,
+  migration002CategoryAbbreviation,
+  migration003SubtasksMilestones,
+];
 
 /**
  * Applies pending migrations. Safe to run on every open and from two processes at once:

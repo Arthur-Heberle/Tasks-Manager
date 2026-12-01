@@ -14,12 +14,15 @@ user's Claude subscription through Claude Code, so no API key is needed.
 | Tool | Input | Result |
 |---|---|---|
 | `list_tasks` | `status?`, `category?`, `due_before?`, `search?`, `include_archived?` | tasks |
-| `get_task` | `id` | task + notes |
+| `get_task` | `id` | task + subtasks + notes |
 | `create_task` | `title`, `description?`, `category?`, `priority?`, `due_at?`, `remind_at?` | task |
 | `update_task` | `id`, any editable fields | task |
 | `move_task` | `id`, `status` | task |
 | `complete_task` | `id` | task |
 | `add_note` | `id`, `body` | note |
+| `add_subtask` | `id`, `title` | subtask |
+| `update_subtask` | `subtask_id`, `title?`, `note?` (null clears), `done?` | subtask (ticking the last one completes the task; unticking on a done task moves it to doing) |
+| `delete_subtask` | `subtask_id` | ok (permanent) |
 | `list_categories` | – | categories (`id`, `name`, `color`, `abbreviation`, `is_default`) |
 | `delete_task` | `id` | ok (archives the task; restore and hard delete are only in the app) |
 
@@ -32,7 +35,7 @@ permission**. Reading is free.
 | Tool | Permission |
 |---|---|
 | `list_tasks`, `get_task`, `list_categories` | free: may be allowlisted |
-| `create_task`, `update_task`, `move_task`, `complete_task`, `add_note`, `delete_task` | **always ask the user** |
+| `create_task`, `update_task`, `move_task`, `complete_task`, `add_note`, `delete_task`, `add_subtask`, `update_subtask`, `delete_subtask` | **always ask the user** |
 
 How it is enforced:
 - Claude Code asks before every MCP tool call that is not allowlisted. Only the read tools
@@ -45,7 +48,7 @@ How it is enforced:
   ] } }
   ```
 - Write tools must **never** be added to `permissions.allow`, so each call shows an approval prompt.
-- Tool annotations: read tools `readOnlyHint: true`. `delete_task` `destructiveHint: true`.
+- Tool annotations: read tools `readOnlyHint: true`. `delete_task` and `delete_subtask` `destructiveHint: true`.
 
 ## Registration (once, user scope)
 

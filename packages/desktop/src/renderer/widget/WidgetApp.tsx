@@ -68,7 +68,7 @@ function Widget({
   clearError: () => void;
   onError: (e: Error) => void;
 }) {
-  const { tasks, defaultCategory, categoryById, status, actions } = useTaskData();
+  const { tasks, defaultCategory, categoryById, subtaskCounts, status, actions } = useTaskData();
   const { settings, update } = useWidgetSettings(api, onError);
   const [showOpacity, setShowOpacity] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -174,6 +174,7 @@ function Widget({
                 const done = task.status === 'done';
                 const overdue = isOverdue(task);
                 const category = categoryById.get(task.categoryId);
+                const subs = subtaskCounts[task.id];
                 return (
                   <li key={task.id} className={`wrow${done ? ' wrow--done' : ''}`}>
                     <Checkbox
@@ -188,6 +189,11 @@ function Widget({
                     </button>
                     {settings.visiblePriorities.includes(task.priority) && (
                       <span className={`prio prio--${task.priority} wrow__prio`}>{t.priority[task.priority]}</span>
+                    )}
+                    {subs && subs.total > 0 && (
+                      <span className="wrow__subs" title={t.subtasks.count(subs.done, subs.total)}>
+                        {subs.done}/{subs.total}
+                      </span>
                     )}
                     {task.dueAt && (
                       <span className={`wrow__due${overdue ? ' wrow__due--overdue' : ''}`} title={overdue ? t.overdue : undefined}>

@@ -10,7 +10,7 @@ export interface TaskRepository {
   maxPosition(status: TaskStatus): number | null;
   insert(task: Task): void;
   update(task: Task): void;
-  /** Hard delete. Also removes the task's notes and reminder state. */
+  /** Hard delete. Also removes the task's notes, subtasks and reminder state. */
   delete(id: string): void;
   reassignCategory(fromCategoryId: string, toCategoryId: string): void;
 }

@@ -73,6 +73,21 @@ export const t = {
     deleteConfirm: 'Delete this note?',
   },
 
+  subtasks: {
+    title: 'Subtasks',
+    empty: 'No subtasks yet.',
+    placeholder: 'Add a subtask… (Enter)',
+    add: 'Add subtask',
+    rename: 'Subtask title',
+    notePlaceholder: 'A note for this subtask…',
+    editNote: 'Note',
+    delete: 'Delete subtask',
+    drag: 'Drag to reorder',
+    markDone: (title: string) => `Mark subtask “${title}” as done`,
+    markNotDone: (title: string) => `Mark subtask “${title}” as not done`,
+    count: (done: number, total: number) => `${done} of ${total} subtasks done`,
+  },
+
   archived: 'Task archived',
   undo: 'Undo',
   restored: 'Task restored',

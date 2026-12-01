@@ -33,7 +33,7 @@ const columnId = (status: TaskStatus) => `column:${status}`;
  * Alt+arrows move the focused card, Space toggles done, Enter opens it.
  */
 export function KanbanView() {
-  const { tasks, categoryById, noteCounts, actions } = useTaskData();
+  const { tasks, categoryById, noteCounts, subtaskCounts, actions } = useTaskData();
   const { filters, openTask } = useViewState();
   const byId = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
 
@@ -162,6 +162,7 @@ export function KanbanView() {
     task,
     category: categoryById.get(task.categoryId),
     noteCount: noteCounts[task.id] ?? 0,
+    subtaskCount: subtaskCounts[task.id],
     onOpen: () => openTask(task.id),
     onToggleDone: (done: boolean) => {
       pendingFocus.current = document.activeElement?.closest('[data-task-id]') ? task.id : null;
