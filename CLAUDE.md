@@ -1,0 +1,40 @@
+# Tasks-Manager
+
+A personal Windows desktop app for managing tasks and TODOs (study, work, personal…) on a
+Kanban board. It stays in the background and can be fully closed whenever you want.
+
+It does **not** call the Claude API. Instead, its tasks are exposed to **Claude Code**
+through a local MCP server. From any terminal you can run `claude` and ask things like
+"what's in my Study column?" or "do my top Doing task and mark it done". This works on the
+regular Claude subscription through Claude Code, so no API key is needed. It also works
+while the desktop app is closed.
+
+## Features
+
+- **Kanban board**: columns To do / Doing / Done, with drag & drop.
+- **Categories**: Study, Work, Personal… (user-defined, with colors) and filter chips.
+- **Task details**: title, description (markdown), priority, due date, reminder, and a notes history
+  (written by the user or by Claude).
+- **Runs in the background**:
+  - Tray icon with Show/Hide, New task, Widget on/off and **Quit**.
+  - Closing the window hides it to the tray. Quit exits completely, so it uses no RAM.
+  - Global hotkey `Ctrl+Alt+Space` to show/hide the window.
+  - Starts with Windows (optional, starts hidden in the tray).
+- **Due-date reminders** as Windows notifications. These fire only while the app is running.
+- **Always-on-top widget**: a small floating window with today's and in-progress tasks.
+- **Claude Code integration**: an MCP server that lets Claude list, create, update, move,
+  complete and annotate tasks.
+
+## Stack
+
+- TypeScript, npm workspaces monorepo
+- Electron + React + Vite (desktop app), `@dnd-kit` (drag & drop)
+- SQLite via `better-sqlite3` (WAL mode), stored at `%APPDATA%\TaskBoard\tasks.db`
+- `@modelcontextprotocol/sdk` (MCP server, stdio)
+- vitest (tests), electron-builder (Windows installer)
+
+## Documentation
+
+- [RULES.md](RULES.md): rules for working on this project
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): domain-based architecture overview
+- [docs/domains/](docs/domains/): one document per domain
