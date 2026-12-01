@@ -16,6 +16,7 @@ import { startDataWatch, type DataWatch } from './data-watch.js';
 import { createHotkey, type Hotkey } from './hotkey.js';
 import { createHandlers, dispatch, type IpcDeps } from './ipc.js';
 import { MainWindow } from './main-window.js';
+import { startRemindersRunner, type RemindersRunner } from './reminders-runner.js';
 import { createSettingsStore, type SettingsStore } from './settings.js';
 import { createTray, type AppTray } from './tray.js';
 import { WidgetWindow } from './widget-window.js';
@@ -37,7 +38,13 @@ let mainWindow: MainWindow;
 let widget: WidgetWindow;
 let tray: AppTray | undefined;
 let hotkey: Hotkey | undefined;
+let reminders: RemindersRunner | undefined;
 let quitting = false;
+/**
+ * Shown notifications stay referenced until clicked, or GC could drop them with their click handler
+ * (a toast can still be clicked from the Action Center after it disappears from the screen).
+ */
+const liveNotifications = new Set<Notification>();
 
 function resource(name: string): string {
   return app.isPackaged
@@ -52,7 +59,12 @@ function emitDataChanged(): void {
 function notify(title: string, body: string, onClick?: () => void): void {
   if (!Notification.isSupported()) return;
   const n = new Notification({ title, body, icon: resource('icon.png') });
-  if (onClick) n.on('click', onClick);
+  liveNotifications.add(n);
+  n.on('click', () => {
+    liveNotifications.delete(n);
+    onClick?.();
+  });
+  n.on('failed', () => liveNotifications.delete(n));
   n.show();
 }
 
@@ -181,6 +193,14 @@ function start(): void {
     quit,
   });
 
+  reminders = startRemindersRunner({
+    board,
+    show: (notice) =>
+      notify(notice.title, notice.body, () =>
+        notice.taskId ? mainWindow.openTask(notice.taskId) : mainWindow.show(),
+      ),
+  });
+
   if (settings.get().widgetEnabled) widget.open(settings.get().widgetOpacity);
   if (!process.argv.includes(HIDDEN_ARG)) mainWindow.show();
 }
@@ -205,6 +225,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('will-quit', () => {
+    reminders?.stop();
     hotkey?.dispose();
     tray?.destroy();
     watch?.stop();
