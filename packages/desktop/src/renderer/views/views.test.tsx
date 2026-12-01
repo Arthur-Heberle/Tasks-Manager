@@ -64,6 +64,46 @@ describe('board through the shared building blocks', () => {
     expect(within(normal).getByText('tsk')).toBeInTheDocument();
   });
 
+  it('shows the full category name when it fits and the short label when the card is narrow', async () => {
+    const study = fake.board.categories.findByName('Study')!;
+    fake.board.tasks.create({ title: 'Read ch. 4', categoryId: study.id });
+    let rowWidth = 300;
+    const observers: ((entries: unknown[]) => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: (entries: unknown[]) => void) {
+          observers.push(cb);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('card__cat-full') ? 40 : 0;
+    });
+    const client = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('card__meta') ? rowWidth : 0;
+    });
+    try {
+      render(<App api={fake.api} />);
+      const label = () => within(screen.getByRole('article', { name: 'Read ch. 4' })).getByTitle('Study');
+      await screen.findByRole('article', { name: 'Read ch. 4' });
+      expect(label()).not.toHaveClass('is-compact');
+      expect(within(label()).getByText('Study')).not.toHaveAttribute('aria-hidden');
+
+      rowWidth = 30; // narrower than the 40px full name (+ 27px padding)
+      act(() => observers.forEach((cb) => cb([])));
+      expect(label()).toHaveClass('is-compact');
+      expect(within(label()).getByText('Study')).toHaveAttribute('aria-hidden', 'true');
+      expect(within(label()).getByText('sdy')).not.toHaveAttribute('aria-hidden');
+    } finally {
+      width.mockRestore();
+      client.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('the rounded-square checkbox completes and uncompletes (uncomplete → Doing) without opening the drawer', async () => {
     fake.board.tasks.create({ title: 'Ship it' });
     render(<App api={fake.api} />);

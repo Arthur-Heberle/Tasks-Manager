@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type HTMLAttributes, type Ref } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type HTMLAttributes, type Ref, type RefObject } from 'react';
 import type { Category, Task } from '../../../shared/api.js';
 import { useSettings } from '../../app/settings.js';
 import { t } from '../../app/strings.js';
@@ -21,7 +21,8 @@ export interface TaskCardProps extends Omit<HTMLAttributes<HTMLElement>, 'onTogg
 
 /**
  * Card layout: priority label (top-left), checkbox + title, then due / description / notes,
- * and the category's short label at the bottom right. A handle on the right edge opens the
+ * and the category at the bottom right: its full name when it fits, its short label (e.g. `sdy`) when the
+ * card is too narrow. A handle on the right edge opens the
  * notes flyout. Clicking the card opens the detail drawer.
  */
 export function TaskCard({
@@ -39,6 +40,9 @@ export function TaskCard({
 }: TaskCardProps) {
   const { settings } = useSettings();
   const [notesOpen, setNotesOpen] = useState(false);
+  const metaRef = useRef<HTMLDivElement>(null);
+  const fullRef = useRef<HTMLSpanElement>(null);
+  const compact = useCompactLabel(metaRef, fullRef);
   const cardEl = useRef<HTMLElement | null>(null);
   const done = task.status === 'done';
   const overdue = isOverdue(task);
@@ -94,7 +98,7 @@ export function TaskCard({
         )}
         <span className="card__title">{task.title}</span>
       </div>
-      <div className="card__meta">
+      <div className="card__meta" ref={metaRef}>
         {task.dueAt && (
           <span
             className={`badge${overdue ? ' badge--overdue' : ''}`}
@@ -125,9 +129,16 @@ export function TaskCard({
             {noteCount}
           </button>
         )}
-        <span className="card__abbr" title={category?.name}>
-          {category?.abbreviation}
-        </span>
+        {category && (
+          <span className={`card__cat${compact ? ' is-compact' : ''}`} title={category.name}>
+            <span ref={fullRef} className="card__cat-full" aria-hidden={compact || undefined}>
+              {category.name}
+            </span>
+            <span className="card__cat-short" aria-hidden={!compact || undefined}>
+              {category.abbreviation}
+            </span>
+          </span>
+        )}
       </div>
       {!readOnly && (
         <button
@@ -148,4 +159,33 @@ export function TaskCard({
       {notesOpen && cardEl.current && <NotesFlyout taskId={task.id} card={cardEl.current} onClose={closeNotes} />}
     </article>
   );
+}
+
+/**
+ * Whether the category's full name doesn't fit in the meta row next to the badges. The full name stays
+ * in the DOM (hidden when compact) so its width can always be measured; re-checked whenever the row resizes.
+ */
+function useCompactLabel(metaRef: RefObject<HTMLDivElement | null>, fullRef: RefObject<HTMLSpanElement | null>): boolean {
+  const [compact, setCompact] = useState(false);
+  useLayoutEffect(() => {
+    const meta = metaRef.current;
+    if (!meta || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const full = fullRef.current;
+      if (!full) return;
+      const label = full.parentElement;
+      const style = getComputedStyle(meta);
+      const gap = parseFloat(style.columnGap) || 0;
+      let used = parseFloat(style.paddingLeft) || 0;
+      for (const child of Array.from(meta.children)) {
+        if (child !== label) used += (child as HTMLElement).offsetWidth + gap;
+      }
+      setCompact(full.offsetWidth > meta.clientWidth - used);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(meta);
+    return () => observer.disconnect();
+  });
+  return compact;
 }

@@ -15,7 +15,7 @@ while the desktop app is closed.
 - **Kanban board**: columns To do / Doing / Done, with drag & drop. It is the first of several
   planned **dashboards (views)**. The UI is built so new dashboards can be added easily.
 - **Categories**: a permanent main category **Tasks** plus Study, Work, Personal… (user-defined,
-  with colors and an editable short label like `sdy` shown on cards) and multi-select filter
+  with colors and an editable short label like `sdy`, shown on cards when the full name doesn't fit) and multi-select filter
   chips. Deleting a category moves its tasks to **Tasks**.
 - **Mark as done** with a square checkbox with rounded corners on every task.
 - **Task details**: title, description (markdown), priority, due date, reminder, and a notes history

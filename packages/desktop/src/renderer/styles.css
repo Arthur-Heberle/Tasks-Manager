@@ -666,11 +666,28 @@ button {
   font-weight: 600;
 }
 
-.card__abbr {
+.card__cat {
+  position: relative;
   margin-left: auto;
   color: var(--faint);
   font-size: 11.5px;
   letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.card__cat-short {
+  display: none;
+}
+
+/* Too narrow for the full name: show the short label, keep the full name measurable but invisible. */
+.card__cat.is-compact .card__cat-full {
+  position: absolute;
+  right: 0;
+  visibility: hidden;
+}
+
+.card__cat.is-compact .card__cat-short {
+  display: inline;
 }
 
 /* the handle on the right edge that pulls the notes out */

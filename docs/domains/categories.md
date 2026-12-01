@@ -55,4 +55,4 @@ Repository interface: `CategoryRepository`.
 - Seed colors: Tasks `#64748B`, Study `#3B82F6`, Work `#F59E0B`, Personal `#22C55E`.
 - Abbreviation (session 2): added by migration 002. Existing seed categories (matched by their
   original name) get `tsk` / `sdy` / `wrk` / `prs`, and all others get the default rule. The UI keeps category
-  colors to a small dot on the filter chips. Cards show only the abbreviation.
+  colors to a small dot on the filter chips. Cards show the full name, or the abbreviation when the card is too narrow (session 4).

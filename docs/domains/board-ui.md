@@ -40,7 +40,7 @@ the shared `useTaskData()` hook and the shared `TaskCard`, drawer and filter com
 - **Search:** yes. Header search box over title + description (Ctrl+F or /).
 - **Card:** priority label HIGH / MED / LOW in the top-left (which ones show is a setting, default HIGH
   only). Then the rounded-square checkbox + title. Bottom row: due badge (red when overdue),
-  description icon, notes count, and the category's **abbreviation** at the bottom right.
+  description icon, notes count, and the category at the bottom right: its **full name** when it fits, its **abbreviation** (e.g. `sdy`) when the card is too narrow (re-measured on resize).
 - **Notes flyout:** a handle on the card's right edge slides a notes panel out of the card
   (list + add). Clicking the card body opens the detail drawer.
 - **Drawer:** all fields. Due is date-only and saved as 09:00 local. Reminder is date + time. Description
