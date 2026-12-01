@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { TaskBoardApi } from '../../shared/api.js';
 import { VIEWS, findView } from '../views/registry.js';
 import { DetailDrawer } from '../views/shared/DetailDrawer.js';
@@ -64,8 +64,9 @@ function Shell({ api, views }: { api: TaskBoardApi; views: readonly ViewDefiniti
   const select = (id: string) => void update({ lastView: id });
 
   // The category filter is saved, so it survives the window being re-created (low-RAM tray mode).
+  // Layout effect: applied before the first paint of the view, so the board never flashes unfiltered.
   const filterRestored = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (filterRestored.current || !loaded || status !== 'ready') return;
     filterRestored.current = true;
     const known = new Set(categories.map((c) => c.id));
