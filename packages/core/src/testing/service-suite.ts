@@ -1,0 +1,314 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { computeDueReminders } from '../domains/reminders/model.js';
+import type { Task } from '../domains/tasks/model.js';
+import type { Services } from '../services.js';
+
+export interface FakeClock {
+  now: () => Date;
+  set(iso: string): void;
+}
+
+/** A clock that advances 1 second on every read, so timestamps are distinct and ordered. */
+export function fakeClock(startIso = '2026-01-01T09:00:00.000Z'): FakeClock {
+  let t = new Date(startIso).getTime();
+  return {
+    now: () => {
+      const d = new Date(t);
+      t += 1000;
+      return d;
+    },
+    set: (iso) => {
+      t = new Date(iso).getTime();
+    },
+  };
+}
+
+/**
+ * The same behaviour suite runs against every repository implementation
+ * (in-memory and SQLite), so they are proven to behave the same.
+ */
+export function serviceSuite(label: string, make: (now: () => Date) => Services): void {
+  describe(`services (${label})`, () => {
+    let s: Services;
+    let clock: FakeClock;
+
+    beforeEach(() => {
+      clock = fakeClock();
+      s = make(clock.now);
+    });
+
+    const titles = (tasks: Task[]) => tasks.map((t) => t.title);
+
+    describe('categories', () => {
+      it('seeds Tasks (default), Study, Work, Personal with their colors', () => {
+        const list = s.categories.list();
+        expect(list.map((c) => [c.name, c.color, c.isDefault])).toEqual([
+          ['Tasks', '#64748B', true],
+          ['Personal', '#22C55E', false],
+          ['Study', '#3B82F6', false],
+          ['Work', '#F59E0B', false],
+        ]);
+        expect(s.categories.getDefault().name).toBe('Tasks');
+      });
+
+      it('creates, renames and recolors', () => {
+        const c = s.categories.create({ name: ' Health ', color: '#ff0000' });
+        expect(c).toMatchObject({ name: 'Health', color: '#FF0000', isDefault: false });
+        const u = s.categories.update(c.id, { name: 'Fitness', color: '#00ff00' });
+        expect(s.categories.get(c.id)).toEqual(u);
+        expect(u).toMatchObject({ name: 'Fitness', color: '#00FF00' });
+      });
+
+      it('rejects duplicate names case-insensitively', () => {
+        expect(() => s.categories.create({ name: 'study', color: '#123456' })).toThrow(/already exists/);
+        const work = s.categories.findByName('WORK')!;
+        expect(() => s.categories.update(work.id, { name: 'PERSONAL' })).toThrow(/already exists/);
+        expect(s.categories.update(work.id, { name: 'WORK' }).name).toBe('WORK');
+      });
+
+      it('rejects bad names and colors', () => {
+        expect(() => s.categories.create({ name: '  ', color: '#123456' })).toThrow(/name is required/);
+        expect(() => s.categories.create({ name: 'X', color: 'red' })).toThrow(/hex color/);
+      });
+
+      it('the default category can be renamed and recolored but not deleted', () => {
+        const def = s.categories.getDefault();
+        s.categories.update(def.id, { name: 'Inbox', color: '#000000' });
+        expect(s.categories.getDefault()).toMatchObject({ id: def.id, name: 'Inbox', isDefault: true });
+        expect(() => s.categories.delete(def.id)).toThrow(/cannot be deleted/);
+      });
+
+      it('deleting a category moves its tasks (including archived) to the default', () => {
+        const study = s.categories.findByName('Study')!;
+        const a = s.tasks.create({ title: 'a', categoryId: study.id });
+        const b = s.tasks.create({ title: 'b', categoryId: study.id });
+        s.tasks.delete(b.id);
+        s.categories.delete(study.id);
+        const def = s.categories.getDefault();
+        expect(s.categories.get(study.id)).toBeNull();
+        expect(s.tasks.get(a.id)!.categoryId).toBe(def.id);
+        expect(s.tasks.get(b.id)!.categoryId).toBe(def.id);
+      });
+
+      it('deleting a missing category fails', () => {
+        expect(() => s.categories.delete('nope')).toThrow(/not found/);
+      });
+    });
+
+    describe('tasks', () => {
+      it('creates with defaults: todo, med, default category, bottom of column', () => {
+        const a = s.tasks.create({ title: '  First  ' });
+        const b = s.tasks.create({ title: 'Second' });
+        expect(a).toMatchObject({
+          title: 'First',
+          status: 'todo',
+          priority: 'med',
+          categoryId: s.categories.getDefault().id,
+          description: null,
+          completedAt: null,
+          archivedAt: null,
+        });
+        expect(b.position).toBeGreaterThan(a.position);
+        expect(titles(s.tasks.list({ status: 'todo' }))).toEqual(['First', 'Second']);
+        expect(s.tasks.get(a.id)).toEqual(a);
+      });
+
+      it('validates title, priority, category and dates', () => {
+        expect(() => s.tasks.create({ title: ' ' })).toThrow(/title is required/);
+        expect(() => s.tasks.create({ title: 'x', priority: 'urgent' as never })).toThrow(/priority/);
+        expect(() => s.tasks.create({ title: 'x', categoryId: 'missing' })).toThrow(/not found/);
+        expect(() => s.tasks.create({ title: 'x', dueAt: 'tomorrow' })).toThrow(/ISO datetime/);
+      });
+
+      it('normalizes dates to UTC ISO', () => {
+        const t = s.tasks.create({ title: 'x', dueAt: '2026-03-01T10:00:00+02:00' });
+        expect(t.dueAt).toBe('2026-03-01T08:00:00.000Z');
+      });
+
+      it('updates editable fields and clears nullable ones', () => {
+        const work = s.categories.findByName('Work')!;
+        const t = s.tasks.create({ title: 'x', dueAt: '2026-03-01T00:00:00Z', description: 'd' });
+        const u = s.tasks.update(t.id, { title: 'y', priority: 'high', categoryId: work.id, dueAt: null, description: null });
+        expect(u).toMatchObject({ title: 'y', priority: 'high', categoryId: work.id, dueAt: null, description: null });
+        expect(u.updatedAt > t.updatedAt).toBe(true);
+        expect(s.tasks.get(t.id)).toEqual(u);
+        expect(() => s.tasks.update('missing', { title: 'z' })).toThrow(/not found/);
+      });
+
+      it('move to done sets completedAt; moving out clears it', () => {
+        const t = s.tasks.create({ title: 'x' });
+        const done = s.tasks.move(t.id, 'done');
+        expect(done.completedAt).not.toBeNull();
+        const back = s.tasks.move(t.id, 'todo');
+        expect(back.completedAt).toBeNull();
+      });
+
+      it('move places at an index and renumbers the column', () => {
+        const [a, b, c] = ['a', 'b', 'c'].map((title) => s.tasks.create({ title }));
+        s.tasks.move(c!.id, 'todo', 0);
+        expect(titles(s.tasks.list({ status: 'todo' }))).toEqual(['c', 'a', 'b']);
+        s.tasks.move(c!.id, 'todo', 99);
+        expect(titles(s.tasks.list({ status: 'todo' }))).toEqual(['a', 'b', 'c']);
+        s.tasks.move(a!.id, 'doing');
+        s.tasks.move(b!.id, 'doing', 0);
+        expect(titles(s.tasks.list({ status: 'doing' }))).toEqual(['b', 'a']);
+        expect(s.tasks.list({ status: 'doing' }).map((t) => t.position)).toEqual([0, 1]);
+        expect(() => s.tasks.move(a!.id, 'later' as never)).toThrow(/Invalid status/);
+        expect(() => s.tasks.move(a!.id, 'todo', -1)).toThrow(/position/);
+      });
+
+      it('list orders by status then position', () => {
+        const a = s.tasks.create({ title: 'a' });
+        s.tasks.create({ title: 'b' });
+        const c = s.tasks.create({ title: 'c' });
+        s.tasks.move(c.id, 'doing');
+        s.tasks.complete(a.id);
+        expect(titles(s.tasks.list())).toEqual(['b', 'c', 'a']);
+      });
+
+      it('complete and uncomplete (uncomplete goes to doing)', () => {
+        const t = s.tasks.create({ title: 'x' });
+        const done = s.tasks.complete(t.id);
+        expect(done.status).toBe('done');
+        expect(s.tasks.complete(t.id)).toEqual(done);
+        const undone = s.tasks.uncomplete(t.id);
+        expect(undone).toMatchObject({ status: 'doing', completedAt: null });
+        expect(s.tasks.uncomplete(t.id)).toEqual(undone);
+      });
+
+      it('filters by status, category, dueBefore and search', () => {
+        const study = s.categories.findByName('Study')!;
+        s.tasks.create({ title: 'Read chapter', categoryId: study.id, dueAt: '2026-02-01T00:00:00Z' });
+        s.tasks.create({ title: 'Buy milk', description: 'and BREAD', dueAt: '2026-04-01T00:00:00Z' });
+        s.tasks.create({ title: 'No date' });
+        expect(titles(s.tasks.list({ categoryId: study.id }))).toEqual(['Read chapter']);
+        expect(titles(s.tasks.list({ dueBefore: '2026-03-01T00:00:00Z' }))).toEqual(['Read chapter']);
+        expect(titles(s.tasks.list({ search: 'bread' }))).toEqual(['Buy milk']);
+        expect(titles(s.tasks.list({ search: 'CHAPTER' }))).toEqual(['Read chapter']);
+        expect(s.tasks.list({ status: 'done' })).toEqual([]);
+      });
+
+      it('delete archives; restore brings it back to the bottom; purge removes it and its notes', () => {
+        const a = s.tasks.create({ title: 'a' });
+        s.tasks.create({ title: 'b' });
+        s.notes.add(a.id, 'hello', 'me');
+        s.tasks.delete(a.id);
+        expect(titles(s.tasks.list())).toEqual(['b']);
+        expect(titles(s.tasks.list({ includeArchived: true }))).toContain('a');
+        expect(s.tasks.get(a.id)!.archivedAt).not.toBeNull();
+        expect(s.notes.listForTask(a.id)).toHaveLength(1);
+
+        s.tasks.restore(a.id);
+        expect(titles(s.tasks.list())).toEqual(['b', 'a']);
+
+        s.tasks.purge(a.id);
+        expect(s.tasks.get(a.id)).toBeNull();
+        expect(s.notes.listForTask(a.id)).toEqual([]);
+        expect(() => s.tasks.purge(a.id)).toThrow(/not found/);
+      });
+    });
+
+    describe('notes', () => {
+      it('adds (oldest first), edits and deletes', () => {
+        const t = s.tasks.create({ title: 'x' });
+        const n1 = s.notes.add(t.id, 'first', 'me');
+        const n2 = s.notes.add(t.id, 'second', 'claude');
+        expect(s.notes.listForTask(t.id).map((n) => n.body)).toEqual(['first', 'second']);
+        expect(n2.author).toBe('claude');
+        expect(n1.updatedAt).toBeNull();
+
+        const edited = s.notes.update(n1.id, 'first (edited)');
+        expect(edited.updatedAt).not.toBeNull();
+        expect(s.notes.listForTask(t.id)[0]).toEqual(edited);
+
+        s.notes.delete(n2.id);
+        expect(s.notes.listForTask(t.id).map((n) => n.id)).toEqual([n1.id]);
+      });
+
+      it('fails clearly for missing task, missing note, empty body, bad author', () => {
+        const t = s.tasks.create({ title: 'x' });
+        expect(() => s.notes.add('missing', 'hi', 'me')).toThrow(/Task not found: missing/);
+        expect(() => s.notes.add(t.id, '  ', 'me')).toThrow(/body is required/);
+        expect(() => s.notes.add(t.id, 'hi', 'bot' as never)).toThrow(/author/);
+        const n = s.notes.add(t.id, 'hi', 'me');
+        expect(() => s.notes.update(n.id, '')).toThrow(/body is required/);
+        expect(() => s.notes.update('missing', 'x')).toThrow(/not found/);
+        expect(() => s.notes.delete('missing')).toThrow(/not found/);
+      });
+    });
+
+    describe('reminders', () => {
+      it('fires remind and due once each, oldest first, including missed ones', () => {
+        const t = s.tasks.create({
+          title: 'x',
+          remindAt: '2026-01-02T08:00:00Z',
+          dueAt: '2026-01-02T10:00:00Z',
+        });
+        expect(s.reminders.dueReminders(new Date('2026-01-02T07:59:59Z'))).toEqual([]);
+        const later = new Date('2026-01-03T00:00:00Z');
+        expect(s.reminders.dueReminders(later)).toEqual([
+          { taskId: t.id, kind: 'remind', at: '2026-01-02T08:00:00.000Z' },
+          { taskId: t.id, kind: 'due', at: '2026-01-02T10:00:00.000Z' },
+        ]);
+        s.reminders.markSent(t.id, 'remind');
+        s.reminders.markSent(t.id, 'due');
+        expect(s.reminders.dueReminders(later)).toEqual([]);
+      });
+
+      it('re-arms when the time changes', () => {
+        const t = s.tasks.create({ title: 'x', remindAt: '2026-01-02T08:00:00Z' });
+        s.reminders.markSent(t.id, 'remind');
+        s.tasks.update(t.id, { remindAt: '2026-01-02T09:00:00Z' });
+        expect(s.reminders.dueReminders(new Date('2026-01-03T00:00:00Z'))).toEqual([
+          { taskId: t.id, kind: 'remind', at: '2026-01-02T09:00:00.000Z' },
+        ]);
+      });
+
+      it('done and archived tasks never notify', () => {
+        const a = s.tasks.create({ title: 'a', remindAt: '2026-01-02T08:00:00Z' });
+        const b = s.tasks.create({ title: 'b', dueAt: '2026-01-02T08:00:00Z' });
+        s.tasks.complete(a.id);
+        s.tasks.delete(b.id);
+        expect(s.reminders.dueReminders(new Date('2026-01-03T00:00:00Z'))).toEqual([]);
+      });
+
+      it('markSent validates', () => {
+        const t = s.tasks.create({ title: 'x' });
+        expect(() => s.reminders.markSent(t.id, 'remind')).toThrow(/no remind time/);
+        expect(() => s.reminders.markSent('missing', 'due')).toThrow(/not found/);
+      });
+    });
+  });
+}
+
+/** Pure rule tests (no repository). */
+export function pureReminderSuite(): void {
+  describe('computeDueReminders (pure)', () => {
+    const base: Task = {
+      id: 't1',
+      title: 'x',
+      description: null,
+      status: 'todo',
+      categoryId: 'c',
+      priority: 'med',
+      dueAt: null,
+      remindAt: '2026-01-01T10:00:00.000Z',
+      position: 0,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      completedAt: null,
+      archivedAt: null,
+    };
+
+    it('is due exactly at the time, not before', () => {
+      expect(computeDueReminders(new Date('2026-01-01T09:59:59.999Z'), [base], () => null)).toEqual([]);
+      expect(computeDueReminders(new Date('2026-01-01T10:00:00.000Z'), [base], () => null)).toHaveLength(1);
+    });
+
+    it('skips when already sent for that exact time', () => {
+      const now = new Date('2026-01-02T00:00:00Z');
+      expect(computeDueReminders(now, [base], () => '2026-01-01T10:00:00.000Z')).toEqual([]);
+      expect(computeDueReminders(now, [base], () => '2026-01-01T09:00:00.000Z')).toHaveLength(1);
+    });
+  });
+}
