@@ -1,0 +1,216 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type {
+  Category,
+  Note,
+  NoteAuthor,
+  Snapshot,
+  Task,
+  TaskBoardApi,
+  TaskStatus,
+} from '../../shared/api.js';
+
+type Api = TaskBoardApi;
+type Args<F> = F extends (...a: infer A) => unknown ? A : never;
+
+export interface TaskActions {
+  createTask(...a: Args<Api['tasks']['create']>): Promise<Task | undefined>;
+  updateTask(...a: Args<Api['tasks']['update']>): Promise<Task | undefined>;
+  /** Optimistic: the card moves immediately, then the change is saved. */
+  moveTask(id: string, status: TaskStatus, position?: number): Promise<Task | undefined>;
+  completeTask(id: string): Promise<Task | undefined>;
+  uncompleteTask(id: string): Promise<Task | undefined>;
+  /** Soft delete (archive). */
+  deleteTask(id: string): Promise<boolean>;
+  restoreTask(id: string): Promise<Task | undefined>;
+  purgeTask(id: string): Promise<boolean>;
+
+  createCategory(...a: Args<Api['categories']['create']>): Promise<Category | undefined>;
+  updateCategory(...a: Args<Api['categories']['update']>): Promise<Category | undefined>;
+  deleteCategory(id: string): Promise<boolean>;
+
+  listNotes(taskId: string): Promise<Note[]>;
+  addNote(taskId: string, body: string, author?: NoteAuthor): Promise<Note | undefined>;
+  updateNote(noteId: string, body: string): Promise<Note | undefined>;
+  deleteNote(noteId: string): Promise<boolean>;
+
+  refresh(): Promise<void>;
+}
+
+export interface TaskData extends Snapshot {
+  status: 'loading' | 'ready' | 'error';
+  error: string | null;
+  /** Increments on every refresh; use it to reload derived data (e.g. a task's notes). */
+  version: number;
+  defaultCategory: Category | undefined;
+  categoryById: ReadonlyMap<string, Category>;
+  actions: TaskActions;
+}
+
+const EMPTY: Snapshot = { tasks: [], archived: [], categories: [], noteCounts: {} };
+
+const TaskDataContext = createContext<TaskData | null>(null);
+
+export interface TaskDataProviderProps {
+  api: TaskBoardApi;
+  /** Called with every failed action (show it to the user). */
+  onError?: (error: Error) => void;
+  children: ReactNode;
+}
+
+export function TaskDataProvider({ api, onError, children }: TaskDataProviderProps) {
+  const [snapshot, setSnapshot] = useState<Snapshot>(EMPTY);
+  const [status, setStatus] = useState<TaskData['status']>('loading');
+  const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+  const inflight = useRef<Promise<void> | null>(null);
+  const dirty = useRef(false);
+  const alive = useRef(true);
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
+
+  /** Coalesced: calls during a refresh trigger exactly one more refresh after it. */
+  const refresh = useCallback((): Promise<void> => {
+    if (inflight.current) {
+      dirty.current = true;
+      return inflight.current;
+    }
+    const run = async () => {
+      do {
+        dirty.current = false;
+        try {
+          const next = await api.data.snapshot();
+          if (!alive.current) return;
+          setSnapshot(next);
+          setStatus('ready');
+          setError(null);
+          setVersion((v) => v + 1);
+        } catch (e) {
+          if (!alive.current) return;
+          setError((e as Error).message);
+          setStatus((s) => (s === 'ready' ? s : 'error'));
+        }
+      } while (dirty.current);
+    };
+    inflight.current = run().finally(() => {
+      inflight.current = null;
+    });
+    return inflight.current;
+  }, [api]);
+
+  useEffect(() => {
+    alive.current = true;
+    void refresh();
+    const off = api.onDataChanged(() => void refresh());
+    return () => {
+      alive.current = false;
+      off();
+    };
+  }, [api, refresh]);
+
+  const actions = useMemo<TaskActions>(() => {
+    /** Runs a write, refreshes, and reports failures instead of throwing. */
+    async function run<T>(fn: () => Promise<T>): Promise<T | undefined> {
+      try {
+        const value = await fn();
+        await refresh();
+        return value;
+      } catch (e) {
+        onErrorRef.current?.(e as Error);
+        await refresh();
+        return undefined;
+      }
+    }
+    const ok = async (fn: () => Promise<unknown>) => (await run(async () => (await fn(), true))) === true;
+
+    return {
+      createTask: (input) => run(() => api.tasks.create(input)),
+      updateTask: (id, patch) => run(() => api.tasks.update(id, patch)),
+      moveTask: (id, status, position) => {
+        setSnapshot((s) => ({ ...s, tasks: applyMove(s.tasks, id, status, position) }));
+        return run(() => api.tasks.move(id, status, position));
+      },
+      completeTask: (id) => {
+        setSnapshot((s) => ({ ...s, tasks: applyMove(s.tasks, id, 'done') }));
+        return run(() => api.tasks.complete(id));
+      },
+      uncompleteTask: (id) => {
+        setSnapshot((s) => ({ ...s, tasks: applyMove(s.tasks, id, 'doing') }));
+        return run(() => api.tasks.uncomplete(id));
+      },
+      deleteTask: (id) => ok(() => api.tasks.delete(id)),
+      restoreTask: (id) => run(() => api.tasks.restore(id)),
+      purgeTask: (id) => ok(() => api.tasks.purge(id)),
+
+      createCategory: (input) => run(() => api.categories.create(input)),
+      updateCategory: (id, patch) => run(() => api.categories.update(id, patch)),
+      deleteCategory: (id) => ok(() => api.categories.delete(id)),
+
+      listNotes: async (taskId) => {
+        try {
+          return await api.notes.listForTask(taskId);
+        } catch (e) {
+          onErrorRef.current?.(e as Error);
+          return [];
+        }
+      },
+      addNote: (taskId, body, author = 'me') => run(() => api.notes.add(taskId, body, author)),
+      updateNote: (noteId, body) => run(() => api.notes.update(noteId, body)),
+      deleteNote: (noteId) => ok(() => api.notes.delete(noteId)),
+
+      refresh,
+    };
+  }, [api, refresh]);
+
+  const value = useMemo<TaskData>(
+    () => ({
+      ...snapshot,
+      status,
+      error,
+      version,
+      defaultCategory: snapshot.categories.find((c) => c.isDefault),
+      categoryById: new Map(snapshot.categories.map((c) => [c.id, c])),
+      actions,
+    }),
+    [snapshot, status, error, version, actions],
+  );
+
+  return <TaskDataContext.Provider value={value}>{children}</TaskDataContext.Provider>;
+}
+
+/** Shared data + actions for every view. */
+export function useTaskData(): TaskData {
+  const ctx = useContext(TaskDataContext);
+  if (!ctx) throw new Error('useTaskData() must be used inside <TaskDataProvider>');
+  return ctx;
+}
+
+/**
+ * Pure mirror of `TaskService.move` for optimistic updates: moves `id` to `status` at `position`
+ * (index among that column's other tasks, default bottom) and renumbers both columns.
+ */
+export function applyMove(tasks: readonly Task[], id: string, status: TaskStatus, position?: number): Task[] {
+  const moving = tasks.find((t) => t.id === id);
+  if (!moving) return [...tasks];
+  const column = tasks
+    .filter((t) => t.status === status && t.id !== id)
+    .sort((a, b) => a.position - b.position);
+  const index = position === undefined ? column.length : Math.max(0, Math.min(position, column.length));
+  const moved: Task = {
+    ...moving,
+    status,
+    completedAt: status === 'done' ? (moving.completedAt ?? new Date().toISOString()) : null,
+  };
+  column.splice(index, 0, moved);
+  const renumbered = new Map(column.map((t, i) => [t.id, { ...t, position: i }]));
+  const source = moving.status === status ? [] : tasks.filter((t) => t.status === moving.status && t.id !== id);
+  source.sort((a, b) => a.position - b.position).forEach((t, i) => renumbered.set(t.id, { ...t, position: i }));
+  const order = ['todo', 'doing', 'done'];
+  return tasks
+    .map((t) => renumbered.get(t.id) ?? t)
+    .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || a.position - b.position);
+}
+
+/** Tasks of one column, top to bottom. */
+export function columnTasks(tasks: readonly Task[], status: TaskStatus): Task[] {
+  return tasks.filter((t) => t.status === status).sort((a, b) => a.position - b.position);
+}

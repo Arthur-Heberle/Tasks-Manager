@@ -22,6 +22,26 @@ without changing existing ones.
 4. No new IPC or DB access for a view. If a view needs new data, ask the user, then extend the
    domain + IPC contract first.
 
+## Implementation (session 2)
+- `views/registry.ts`: `VIEWS: ViewDefinition[]` (`{ id, name, icon, component }`). Each view's
+  `views/<id>/index.ts` exports its definition, and one line in `VIEWS` registers it.
+- `views/useTaskData.tsx`: `<TaskDataProvider>` loads `data.snapshot()` and refreshes on
+  `onDataChanged`. Refreshes that overlap are merged into one. It exposes tasks, archived, categories,
+  noteCounts, `version` and `actions`. Moves and complete/uncomplete are optimistic. Failed actions
+  go to an error toast instead of throwing.
+- `views/viewState.tsx`: shared UI state. Category filter (multi-select, empty = All), search,
+  and which task the drawer shows.
+- Shared blocks in `views/shared/`: `TaskCard`, `Checkbox` (rounded square), `FilterChips` (+ category
+  menu and Manage dialog), `DetailDrawer`, `NotesPanel`, `NotesFlyout` (slides out of the card's
+  right edge, or the left one when there's no room), `Markdown` (view + editor with live preview, no raw
+  HTML), `Dialog` (modal + in-app confirm), `Popover`, `dates`, `filters`.
+- The switcher is tabs (default) or an icon sidebar (`settings.switcher`). The last view is saved in
+  `settings.lastView`.
+- All UI text is in `app/strings.ts`.
+
+## Decisions (session 2)
+- Saved custom views: no. Future dashboards: undecided.
+
 ## Out of scope
 - Which future dashboards to build. The user will decide them later.
 
