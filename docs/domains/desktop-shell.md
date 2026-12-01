@@ -23,9 +23,25 @@ between UI and core services.
 - UI rendering (board-ui, widget).
 
 ## Public contract (IPC, exposed as `window.api`)
+Typed in `packages/desktop/src/shared/api.ts`.
 - `tasks.*`, `categories.*`, `notes.*`: mirror the domain services
-- `onDataChanged(callback)`
-- `app.toggleWidget()`, `app.getSettings()`, `app.setSettings(patch)`
+- `data.snapshot()` → `{ tasks, archived, categories, noteCounts }` in one call (session 2)
+- `onDataChanged(callback)` → unsubscribe. Fired by the 2 s `data_version` poll (other processes)
+  **and** after every mutating call made through IPC, because `data_version` does not change for writes made
+  on the same connection.
+- `app.getSettings()`, `app.setSettings(patch)`: stored in `settings.json` next to the DB. Session-2 keys:
+  `theme` (system/light/dark, applied through `nativeTheme.themeSource`), `switcher` (tabs/sidebar),
+  `lastView`, `autoArchiveDays` (1–365, default 7) and `visiblePriorities` (default `['high']`).
+- `app.exportJson()`: Save-as dialog (default `Documents\taskboard-export-YYYY-MM-DD.json`). Returns the path or `null`.
+- `app.toggleWidget()` (session 3)
+- Transport: the preload exposes a raw `window.taskboard.call(method, args)` that resolves to
+  `{ ok, value | error }`, and the renderer wraps it into `window.api`. Failed calls reject with an
+  `ApiError` that keeps the domain error's `name` and `code` (contextBridge would drop them).
+- `TASKBOARD_DB` env var points the app at another database (development and tests).
+
+## Auto-archive (session 2)
+Done tasks are archived (`tasks.delete`, a soft delete) `autoArchiveDays` days after `completedAt`. This runs
+in main on startup, then every hour, and whenever settings change. It only runs while the app is open.
 
 ## Depends on
 - core (services), reminders

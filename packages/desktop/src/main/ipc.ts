@@ -1,0 +1,109 @@
+import type { TaskBoard } from '@taskboard/core';
+import {
+  API_METHODS,
+  MUTATING_METHODS,
+  type ApiMethod,
+  type ApiMethods,
+  type CallResult,
+  type SerializedError,
+  type Settings,
+  type Snapshot,
+} from '../shared/api.js';
+import type { SettingsStore } from './settings.js';
+
+export interface IpcDeps {
+  board: TaskBoard;
+  settings: SettingsStore;
+  /** Opens the save dialog and writes the export. */
+  exportJson: () => Promise<string | null>;
+  /** Called after a mutating call succeeded. */
+  onMutation: () => void;
+  /** Called after settings changed (e.g. to re-run auto-archive). */
+  onSettingsChanged?: (settings: Settings) => void;
+}
+
+export type Handlers = {
+  [K in ApiMethod]: (
+    ...args: Parameters<ApiMethods[K]>
+  ) => ReturnType<ApiMethods[K]> | Promise<ReturnType<ApiMethods[K]>>;
+};
+
+export function snapshot(board: TaskBoard): Snapshot {
+  const all = board.tasks.list({ includeArchived: true });
+  const noteCounts: Record<string, number> = {};
+  for (const task of all) {
+    const count = board.notes.listForTask(task.id).length;
+    if (count) noteCounts[task.id] = count;
+  }
+  const archived = all.filter((t) => t.archivedAt);
+  archived.sort((a, b) => (b.archivedAt ?? '').localeCompare(a.archivedAt ?? ''));
+  return {
+    tasks: all.filter((t) => !t.archivedAt),
+    archived,
+    categories: board.categories.list(),
+    noteCounts,
+  };
+}
+
+export function createHandlers(deps: IpcDeps): Handlers {
+  const { board, settings } = deps;
+  return {
+    'data.snapshot': () => snapshot(board),
+
+    'tasks.create': (input) => board.tasks.create(input),
+    'tasks.get': (id) => board.tasks.get(id),
+    'tasks.update': (id, patch) => board.tasks.update(id, patch),
+    'tasks.move': (id, status, position) => board.tasks.move(id, status, position),
+    'tasks.complete': (id) => board.tasks.complete(id),
+    'tasks.uncomplete': (id) => board.tasks.uncomplete(id),
+    'tasks.delete': (id) => board.tasks.delete(id),
+    'tasks.restore': (id) => board.tasks.restore(id),
+    'tasks.purge': (id) => board.tasks.purge(id),
+    'tasks.list': (filter) => board.tasks.list(filter),
+
+    'categories.create': (input) => board.categories.create(input),
+    'categories.update': (id, patch) => board.categories.update(id, patch),
+    'categories.delete': (id) => board.categories.delete(id),
+    'categories.list': () => board.categories.list(),
+    'categories.getDefault': () => board.categories.getDefault(),
+
+    'notes.add': (taskId, body, author) => board.notes.add(taskId, body, author),
+    'notes.listForTask': (taskId) => board.notes.listForTask(taskId),
+    'notes.update': (noteId, body) => board.notes.update(noteId, body),
+    'notes.delete': (noteId) => board.notes.delete(noteId),
+
+    'app.getSettings': () => settings.get(),
+    'app.setSettings': (patch) => {
+      const next = settings.set(patch);
+      deps.onSettingsChanged?.(next);
+      return next;
+    },
+    'app.exportJson': () => deps.exportJson(),
+  };
+}
+
+/** Runs one call from a renderer: checks the method name, serializes errors, signals mutations. */
+export async function dispatch(deps: IpcDeps, handlers: Handlers, method: unknown, args: unknown): Promise<CallResult> {
+  if (typeof method !== 'string' || !API_METHODS.includes(method as ApiMethod)) {
+    return {
+      ok: false,
+      error: { name: 'ValidationError', code: 'VALIDATION', message: `Unknown method: ${String(method)}` },
+    };
+  }
+  try {
+    const handler = handlers[method as ApiMethod] as (...a: unknown[]) => unknown;
+    const value = await handler(...(Array.isArray(args) ? args : []));
+    if (MUTATING_METHODS.has(method as ApiMethod)) deps.onMutation();
+    return { ok: true, value: value ?? null };
+  } catch (err) {
+    return { ok: false, error: serializeError(err) };
+  }
+}
+
+export function serializeError(err: unknown): SerializedError {
+  if (err instanceof Error) {
+    const code = (err as { code?: unknown }).code;
+    return { name: err.name, code: typeof code === 'string' ? code : undefined, message: err.message };
+  }
+  return { name: 'Error', message: String(err) };
+}

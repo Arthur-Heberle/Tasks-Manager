@@ -4,12 +4,15 @@
   "type": "module",
   "workspaces": [
     "packages/core",
-    "packages/mcp"
+    "packages/mcp",
+    "packages/desktop"
   ],
   "scripts": {
     "build": "npm run build -w @taskboard/core && npm run build -w @taskboard/mcp",
-    "typecheck": "npm run build -w @taskboard/core && tsc -p tsconfig.json",
-    "test": "npm run build -w @taskboard/core && vitest run"
+    "typecheck": "npm run build -w @taskboard/core && tsc -p tsconfig.json && tsc -p packages/desktop/tsconfig.node.json && tsc -p packages/desktop/tsconfig.web.json",
+    "test": "npm run build -w @taskboard/core && vitest run",
+    "dev:desktop": "npm run build -w @taskboard/core && npm run dev -w @taskboard/desktop",
+    "build:desktop": "npm run build -w @taskboard/core && npm run build -w @taskboard/desktop"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

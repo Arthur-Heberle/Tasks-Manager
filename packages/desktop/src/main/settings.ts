@@ -1,0 +1,91 @@
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import type { Priority } from '@taskboard/core';
+import { DEFAULT_SETTINGS, SWITCHERS, THEMES, type Settings } from '../shared/api.js';
+
+const PRIORITIES: readonly Priority[] = ['low', 'med', 'high'];
+
+export interface SettingsStore {
+  get(): Settings;
+  /** Validates and saves a partial update. Throws on invalid values. */
+  set(patch: Partial<Settings>): Settings;
+}
+
+export class SettingsError extends Error {
+  readonly code = 'VALIDATION';
+  constructor(message: string) {
+    super(message);
+    this.name = 'ValidationError';
+  }
+}
+
+/** Settings kept in a JSON file. Unknown or invalid keys in the file fall back to defaults. */
+export function createSettingsStore(filePath: string): SettingsStore {
+  let current = load(filePath);
+  return {
+    get: () => clone(current),
+    set(patch) {
+      const next = clone(current);
+      for (const [key, value] of Object.entries(patch ?? {})) {
+        if (!(key in DEFAULT_SETTINGS)) throw new SettingsError(`Unknown setting: ${key}`);
+        const k = key as keyof Settings;
+        if (!isValid(k, value)) throw new SettingsError(`Invalid value for ${key}: ${JSON.stringify(value)}`);
+        assign(next, k, value);
+      }
+      save(filePath, next);
+      current = next;
+      return clone(current);
+    },
+  };
+}
+
+function load(filePath: string): Settings {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(filePath, 'utf8'));
+  } catch {
+    return clone(DEFAULT_SETTINGS);
+  }
+  const settings = clone(DEFAULT_SETTINGS);
+  if (raw && typeof raw === 'object') {
+    for (const [key, value] of Object.entries(raw)) {
+      if (key in DEFAULT_SETTINGS && isValid(key as keyof Settings, value)) {
+        assign(settings, key as keyof Settings, value);
+      }
+    }
+  }
+  return settings;
+}
+
+/** Atomic write: temp file + rename. */
+function save(filePath: string, settings: Settings): void {
+  mkdirSync(dirname(filePath), { recursive: true });
+  const tmp = `${filePath}.tmp`;
+  writeFileSync(tmp, JSON.stringify(settings, null, 2), 'utf8');
+  renameSync(tmp, filePath);
+}
+
+function isValid(key: keyof Settings, value: unknown): boolean {
+  switch (key) {
+    case 'theme':
+      return (THEMES as readonly unknown[]).includes(value);
+    case 'switcher':
+      return (SWITCHERS as readonly unknown[]).includes(value);
+    case 'lastView':
+      return typeof value === 'string' && value.length > 0 && value.length <= 64;
+    case 'autoArchiveDays':
+      return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 365;
+    case 'visiblePriorities':
+      return Array.isArray(value) && value.every((p) => (PRIORITIES as readonly unknown[]).includes(p));
+  }
+}
+
+function assign(settings: Settings, key: keyof Settings, value: unknown): void {
+  const normalized =
+    key === 'visiblePriorities' ? PRIORITIES.filter((p) => (value as Priority[]).includes(p)) : value;
+  (settings as unknown as Record<string, unknown>)[key] = normalized;
+}
+
+function clone(settings: Settings): Settings {
+  return { ...settings, visiblePriorities: [...settings.visiblePriorities] };
+}

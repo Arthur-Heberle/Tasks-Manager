@@ -1,0 +1,176 @@
+import { createServices, IN_MEMORY, type TaskBoard } from '@taskboard/core';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { API_METHODS, ApiError, DEFAULT_SETTINGS, MUTATING_METHODS, buildApi } from '../shared/api.js';
+import { archiveOldDone } from './auto-archive.js';
+import { startDataWatch } from './data-watch.js';
+import { createHandlers, dispatch, type IpcDeps } from './ipc.js';
+import { createSettingsStore } from './settings.js';
+
+let dir: string;
+let board: TaskBoard;
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'taskboard-desktop-'));
+  board = createServices(IN_MEMORY);
+});
+
+afterEach(() => {
+  board.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+describe('settings store', () => {
+  it('starts from defaults and persists validated patches', () => {
+    const file = join(dir, 'settings.json');
+    const store = createSettingsStore(file);
+    expect(store.get()).toEqual(DEFAULT_SETTINGS);
+    store.set({ theme: 'dark', autoArchiveDays: 14, visiblePriorities: ['low', 'high', 'low'] });
+    expect(createSettingsStore(file).get()).toMatchObject({
+      theme: 'dark',
+      autoArchiveDays: 14,
+      visiblePriorities: ['low', 'high'],
+    });
+  });
+
+  it('rejects unknown keys and invalid values without saving anything', () => {
+    const file = join(dir, 'settings.json');
+    const store = createSettingsStore(file);
+    expect(() => store.set({ theme: 'pink' as never })).toThrow(/Invalid value for theme/);
+    expect(() => store.set({ autoArchiveDays: 0 })).toThrow(/autoArchiveDays/);
+    expect(() => store.set({ switcher: 'tabs', nope: 1 } as never)).toThrow(/Unknown setting/);
+    expect(store.get()).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('ignores a corrupt file and invalid keys in it', () => {
+    const file = join(dir, 'settings.json');
+    writeFileSync(file, '{not json');
+    expect(createSettingsStore(file).get()).toEqual(DEFAULT_SETTINGS);
+    writeFileSync(file, JSON.stringify({ theme: 'light', autoArchiveDays: -3, extra: true }));
+    expect(createSettingsStore(file).get()).toEqual({ ...DEFAULT_SETTINGS, theme: 'light' });
+  });
+});
+
+describe('auto-archive', () => {
+  it('archives only done tasks completed at least N days ago', () => {
+    const done = board.tasks.create({ title: 'done' });
+    const open = board.tasks.create({ title: 'open' });
+    board.tasks.complete(done.id);
+    const completedAt = Date.parse(board.tasks.get(done.id)!.completedAt!);
+    const daysLater = (d: number) => new Date(completedAt + d * 86_400_000);
+
+    expect(archiveOldDone(board, 7, daysLater(6.9))).toBe(0);
+    expect(archiveOldDone(board, 7, daysLater(7))).toBe(1);
+    expect(board.tasks.get(done.id)!.archivedAt).not.toBeNull();
+    expect(board.tasks.get(open.id)!.archivedAt).toBeNull();
+    expect(archiveOldDone(board, 7, daysLater(8))).toBe(0);
+  });
+});
+
+describe('data watch', () => {
+  it('emits when the version changes, and on notify()', () => {
+    vi.useFakeTimers();
+    try {
+      let version = 1;
+      const emit = vi.fn();
+      const watch = startDataWatch(() => version, emit, 2000);
+      vi.advanceTimersByTime(2000);
+      expect(emit).not.toHaveBeenCalled();
+      version = 2;
+      vi.advanceTimersByTime(2000);
+      expect(emit).toHaveBeenCalledTimes(1);
+      watch.notify();
+      expect(emit).toHaveBeenCalledTimes(2);
+      watch.stop();
+      version = 3;
+      vi.advanceTimersByTime(4000);
+      expect(emit).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('ipc', () => {
+  function setup() {
+    const onMutation = vi.fn();
+    const onSettingsChanged = vi.fn();
+    const deps: IpcDeps = {
+      board,
+      settings: createSettingsStore(join(dir, 'settings.json')),
+      exportJson: async () => 'C:\\out.json',
+      onMutation,
+      onSettingsChanged,
+    };
+    const handlers = createHandlers(deps);
+    const api = buildApi(
+      async (method, args) => {
+        const r = await dispatch(deps, handlers, method, args);
+        if (!r.ok) throw new ApiError(r.error);
+        return r.value;
+      },
+      () => () => {},
+    );
+    return { api, deps, handlers, onMutation, onSettingsChanged };
+  }
+
+  it('has a handler for every method in the contract', () => {
+    const { handlers } = setup();
+    expect(Object.keys(handlers).sort()).toEqual([...API_METHODS].sort());
+  });
+
+  it('mirrors the services and signals mutations only for writes', async () => {
+    const { api, onMutation } = setup();
+    const task = await api.tasks.create({ title: 'From UI' });
+    expect(onMutation).toHaveBeenCalledTimes(1);
+    await api.notes.add(task.id, 'hello', 'me');
+    await api.tasks.move(task.id, 'doing', 0);
+    expect(onMutation).toHaveBeenCalledTimes(3);
+    await api.tasks.list();
+    await api.data.snapshot();
+    expect(onMutation).toHaveBeenCalledTimes(3);
+    expect(MUTATING_METHODS.has('tasks.purge')).toBe(true);
+  });
+
+  it('snapshot splits archived tasks and counts notes', async () => {
+    const { api } = setup();
+    const a = await api.tasks.create({ title: 'a' });
+    const b = await api.tasks.create({ title: 'b' });
+    await api.notes.add(a.id, 'n1', 'me');
+    await api.notes.add(a.id, 'n2', 'claude');
+    await api.tasks.delete(b.id);
+    const snap = await api.data.snapshot();
+    expect(snap.tasks.map((t) => t.title)).toEqual(['a']);
+    expect(snap.archived.map((t) => t.title)).toEqual(['b']);
+    expect(snap.noteCounts).toEqual({ [a.id]: 2 });
+    expect(snap.categories[0]).toMatchObject({ isDefault: true, abbreviation: 'tsk' });
+  });
+
+  it('serializes domain errors with name and code', async () => {
+    const { api, onMutation } = setup();
+    await expect(api.tasks.create({ title: '  ' })).rejects.toMatchObject({
+      name: 'ValidationError',
+      code: 'VALIDATION',
+      message: 'Task title is required',
+    });
+    await expect(api.tasks.complete('missing')).rejects.toMatchObject({ name: 'NotFoundError', code: 'NOT_FOUND' });
+    expect(onMutation).not.toHaveBeenCalled();
+  });
+
+  it('rejects unknown methods', async () => {
+    const { deps, handlers } = setup();
+    expect(await dispatch(deps, handlers, 'db.exec', [])).toMatchObject({ ok: false, error: { code: 'VALIDATION' } });
+  });
+
+  it('settings and export go through the app group', async () => {
+    const { api, onSettingsChanged } = setup();
+    expect(await api.app.getSettings()).toEqual(DEFAULT_SETTINGS);
+    const next = await api.app.setSettings({ switcher: 'sidebar' });
+    expect(next.switcher).toBe('sidebar');
+    expect(onSettingsChanged).toHaveBeenCalledWith(next);
+    expect(JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')).switcher).toBe('sidebar');
+    expect(await api.app.exportJson()).toBe('C:\\out.json');
+  });
+});
