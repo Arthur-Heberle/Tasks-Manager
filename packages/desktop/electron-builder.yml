@@ -1,0 +1,36 @@
+# Windows installer (session 4). Build with `npm run dist:desktop` from the repo root.
+appId: com.taskboard.app # must match app.setAppUserModelId in src/main/index.ts
+productName: TaskBoard
+extraMetadata:
+  name: taskboard # install folder and package name (the workspace name has a scope)
+directories:
+  output: release
+  buildResources: resources
+files:
+  - out/**
+  - package.json
+  # better-sqlite3 ships prebuilds for every platform: keep only Windows x64.
+  - '!**/node_modules/better-sqlite3/prebuilds/{darwin,linux,linuxmusl,win32-arm64}*'
+extraResources:
+  - from: resources
+    to: .
+    filter: ['*.png']
+asarUnpack:
+  - '**/*.node'
+# better-sqlite3 and koffi ship Node-API prebuilds: nothing to compile for Electron.
+npmRebuild: false
+nodeGypRebuild: false
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: resources/icon.png
+nsis:
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: TaskBoard
+  # Removes %APPDATA%\TaskBoard (tasks, settings, backups) on uninstall, not on update.
+  deleteAppDataOnUninstall: true
+  artifactName: TaskBoard-Setup-${version}.exe

@@ -66,8 +66,25 @@ in main on startup, then every hour, and whenever settings change. It only runs 
   so dev and test runs never touch the real Windows startup list. The tray item is disabled otherwise.
 - App user model id: `com.taskboard.app` when packaged (session 4: use the same `appId` in
   electron-builder), `process.execPath` in development.
-- Placeholder icons in `packages/desktop/resources/` (`icon.png`, `tray.png`, `tray@2x.png`). Session 4
-  must ship them (`extraResources`) and may replace them.
+- Placeholder icons in `packages/desktop/resources/` (`icon.png`, `tray.png`, `tray@2x.png`), shipped as
+  `extraResources` (session 4). They'll be replaced once the user provides the real artwork.
+
+## Packaging (session 4)
+- electron-builder 26.18.0, config in `packages/desktop/electron-builder.yml`. NSIS one-click, per-user, x64. The
+  `appId` `com.taskboard.app` matches `setAppUserModelId`. Version 1.0.0.
+- electron-vite bundles the workspace packages (`@taskboard/core`, `@taskboard/mcp`) and all JS dependencies into
+  `out/main`. Only the native modules stay real `dependencies`: `better-sqlite3` (Node-API, its `win32-x64`
+  prebuild loads in Electron) and `koffi` (prebuilt). So there's no rebuild (`npmRebuild: false`), and the `.node`
+  files are `asarUnpack`ed.
+- `resources/*.png` ship as `extraResources` (`process.resourcesPath`). `win.icon` is `resources/icon.png`
+  (256×256; electron-builder makes the `.ico`).
+- Second main entry, `out/main/mcp.js`: the MCP server, run as `ELECTRON_RUN_AS_NODE=1 TaskBoard.exe …\mcp.js`
+  (see [mcp](mcp.md)).
+- `deleteAppDataOnUninstall: true`: uninstall removes `%APPDATA%\TaskBoard`. Updates and reinstalls pass
+  `--updated` and keep it.
+- Electron `userData` is `%APPDATA%\TaskBoard` for the installed app (`productName`). With `TASKBOARD_DB` set it's
+  `<db folder>\electron-data`, and in dev it's `%APPDATA%\TaskBoard-dev`. Test runs therefore never share the
+  installed app's Chromium data or its single-instance lock.
 
 ## Desktop attach (widget on-desktop mode, session 4)
 - Module `packages/desktop/src/main/desktop-attach.ts`, using `koffi` 3.3.8 (FFI with prebuilt binaries, so there's

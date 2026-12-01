@@ -43,6 +43,13 @@ while the desktop app is closed.
 - `@modelcontextprotocol/sdk` (MCP server, stdio)
 - vitest (tests), electron-builder (Windows installer)
 
+## Install
+
+`npm run dist:desktop` builds `packages/desktop/release/TaskBoard-Setup-<version>.exe`, a one-click, per-user
+installer with no admin prompt. It installs to `%LOCALAPPDATA%\Programs\taskboard` and includes the MCP server.
+See [docs/domains/mcp.md](docs/domains/mcp.md) for how to register it in Claude Code or other agents.
+Uninstalling removes the app **and** `%APPDATA%\TaskBoard` (your tasks). Export them first if you want to keep them.
+
 ## Documentation
 
 - [RULES.md](RULES.md): rules for working on this project

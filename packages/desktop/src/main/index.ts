@@ -224,6 +224,12 @@ function start(): void {
   if (!process.argv.includes(HIDDEN_ARG)) mainWindow.show();
 }
 
+// Chromium's own data (caches, single-instance lock) lives in `userData`. The installed app uses
+// %APPDATA%\TaskBoard (removed by the uninstaller). Dev runs and runs on another DB get their own folder,
+// so they never touch the installed app's data or block its single-instance lock.
+if (customDb) app.setPath('userData', join(dirname(dbPath), 'electron-data'));
+else if (!app.isPackaged) app.setPath('userData', join(app.getPath('appData'), 'TaskBoard-dev'));
+
 // Software rendering: the GPU process costs ~50 MB even while only the tray is alive, which breaks the
 // 60–80 MB tray target. A board doesn't need GPU compositing. Must run before the app is ready.
 app.disableHardwareAcceleration();

@@ -48,6 +48,63 @@ How it is enforced:
 - Tool annotations: read tools `readOnlyHint: true`. `delete_task` `destructiveHint: true`.
 
 ## Registration (once, user scope)
+
+### Installed app (session 4, recommended)
+The installer ships the server inside the app (`out/main/mcp.js`, bundled from this package). It runs as plain Node
+with TaskBoard's own executable, so **no Node.js install is needed**:
+- command: `%LOCALAPPDATA%\Programs\taskboard\TaskBoard.exe`
+- args: `%LOCALAPPDATA%\Programs\taskboard\resources\app.asar\out\main\mcp.js`
+- env: `ELECTRON_RUN_AS_NODE=1`
+
+It speaks standard MCP over stdio, so any MCP client can use it. The installer doesn't edit any agent config.
+Register it yourself with one of the configs below, replacing `<you>` with your Windows user folder name
+(JSON and TOML configs don't expand `%LOCALAPPDATA%`).
+
+Claude Code:
+```
+claude mcp add --scope user taskboard -e ELECTRON_RUN_AS_NODE=1 -- "C:\Users\<you>\AppData\Local\Programs\taskboard\TaskBoard.exe" "C:\Users\<you>\AppData\Local\Programs\taskboard\resources\app.asar\out\main\mcp.js"
+```
+
+Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`), Cursor (`~/.cursor/mcp.json`) and
+Gemini CLI (`~/.gemini/settings.json`) use the same `mcpServers` shape:
+```json
+{
+  "mcpServers": {
+    "taskboard": {
+      "command": "C:\\Users\\<you>\\AppData\\Local\\Programs\\taskboard\\TaskBoard.exe",
+      "args": ["C:\\Users\\<you>\\AppData\\Local\\Programs\\taskboard\\resources\\app.asar\\out\\main\\mcp.js"],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  }
+}
+```
+
+VS Code (GitHub Copilot agent mode, `mcp.json`):
+```json
+{
+  "servers": {
+    "taskboard": {
+      "type": "stdio",
+      "command": "C:\\Users\\<you>\\AppData\\Local\\Programs\\taskboard\\TaskBoard.exe",
+      "args": ["C:\\Users\\<you>\\AppData\\Local\\Programs\\taskboard\\resources\\app.asar\\out\\main\\mcp.js"],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  }
+}
+```
+
+Codex CLI (`~/.codex/config.toml`):
+```toml
+[mcp_servers.taskboard]
+command = 'C:\Users\<you>\AppData\Local\Programs\taskboard\TaskBoard.exe'
+args = ['C:\Users\<you>\AppData\Local\Programs\taskboard\resources\app.asar\out\main\mcp.js']
+env = { ELECTRON_RUN_AS_NODE = "1" }
+```
+
+The approval rules in "Permissions" are Claude Code settings. Other agents have their own approval settings, and
+the tools' `readOnlyHint`/`destructiveHint` annotations help them decide.
+
+### From the repo (development)
 Build first (`npm run build` at the repo root), then:
 ```
 claude mcp add --scope user taskboard -- node "C:\Users\Arthur Heberle\projects\TODOs\packages\mcp\dist\index.js"

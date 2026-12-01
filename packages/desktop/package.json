@@ -1,26 +1,28 @@
 {
   "name": "@taskboard/desktop",
-  "version": "0.1.0",
+  "productName": "TaskBoard",
+  "version": "1.0.0",
+  "description": "TaskBoard: a Kanban board for your tasks, with a desktop widget and Claude Code integration.",
+  "author": "Arthur Heberle",
   "private": true,
   "type": "module",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
-    "start": "electron-vite preview"
+    "start": "electron-vite preview",
+    "dist": "electron-vite build && electron-builder --win --x64"
   },
   "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "koffi": "3.3.8"
+  },
+  "devDependencies": {
     "@dnd-kit/core": "6.3.1",
     "@dnd-kit/sortable": "10.0.0",
     "@dnd-kit/utilities": "3.2.2",
     "@taskboard/core": "*",
-    "koffi": "3.3.8",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "react-markdown": "10.1.0",
-    "remark-gfm": "4.0.1"
-  },
-  "devDependencies": {
+    "@taskboard/mcp": "*",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.13",
@@ -28,8 +30,13 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
     "electron": "45.5.0",
+    "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
     "jsdom": "31.0.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
     "vite": "8.4.0"
   }
 }
