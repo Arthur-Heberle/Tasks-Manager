@@ -18,6 +18,7 @@ import { createHandlers, dispatch, type IpcDeps } from './ipc.js';
 import { MainWindow } from './main-window.js';
 import { createSettingsStore, type SettingsStore } from './settings.js';
 import { createTray, type AppTray } from './tray.js';
+import { WidgetWindow } from './widget-window.js';
 import { createWindowStateStore, type WindowStateStore } from './window-state.js';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -33,6 +34,7 @@ let settings: SettingsStore;
 let windowState: WindowStateStore;
 let watch: DataWatch | undefined;
 let mainWindow: MainWindow;
+let widget: WidgetWindow;
 let tray: AppTray | undefined;
 let hotkey: Hotkey | undefined;
 let quitting = false;
@@ -97,6 +99,9 @@ function applySettings(next: Settings, previous: Settings): void {
   if (next.autoArchiveDays !== previous.autoArchiveDays) runAutoArchive(next.autoArchiveDays);
   // How tasks look in other windows (e.g. priority labels) follows these settings.
   if (next.visiblePriorities.join() !== previous.visiblePriorities.join()) watch?.notify();
+  if (next.widgetEnabled) widget.open(next.widgetOpacity);
+  else widget.close();
+  if (next.widgetOpacity !== previous.widgetOpacity) widget.setOpacity(next.widgetOpacity);
   tray?.refresh();
 }
 
@@ -113,14 +118,26 @@ function start(): void {
   windowState = createWindowStateStore(join(dataDir, 'window-state.json'));
   nativeTheme.themeSource = settings.get().theme;
 
+  const preloadPath = fileURLToPath(new URL('../preload/index.cjs', import.meta.url));
   mainWindow = new MainWindow({
     state: windowState,
-    preloadPath: fileURLToPath(new URL('../preload/index.cjs', import.meta.url)),
+    preloadPath,
     load: (win) => loadRenderer(win, 'index'),
     destroyDelayMs: DESTROY_HIDDEN_AFTER_MS,
     isQuitting: () => quitting,
     onUserClose: onFirstClose,
     onVisibilityChange: () => tray?.refresh(),
+  });
+
+  widget = new WidgetWindow({
+    state: windowState,
+    preloadPath,
+    load: (win) => loadRenderer(win, 'widget'),
+    isQuitting: () => quitting,
+    onUserClose: () => {
+      settings.set({ widgetEnabled: false });
+      tray?.refresh();
+    },
   });
 
   watch = startDataWatch(() => board.getDataVersion(), emitDataChanged);
@@ -164,6 +181,7 @@ function start(): void {
     quit,
   });
 
+  if (settings.get().widgetEnabled) widget.open(settings.get().widgetOpacity);
   if (!process.argv.includes(HIDDEN_ARG)) mainWindow.show();
 }
 
@@ -183,6 +201,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', () => {
     quitting = true;
     mainWindow?.destroy(); // saves its bounds
+    widget?.close();
   });
 
   app.on('will-quit', () => {

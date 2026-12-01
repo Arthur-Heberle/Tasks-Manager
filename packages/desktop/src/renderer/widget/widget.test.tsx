@@ -1,0 +1,127 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { Task } from '../../shared/api.js';
+import { createFakeApi, type FakeApi } from '../test/fakeApi.js';
+import { compareForWidget, widgetSections } from './order.js';
+import { WidgetApp } from './WidgetApp.js';
+
+let fake: FakeApi;
+
+beforeEach(() => {
+  fake = createFakeApi();
+});
+
+const task = (over: Partial<Task>): Task => ({
+  id: over.title ?? 'x',
+  title: 'x',
+  description: null,
+  status: 'todo',
+  categoryId: 'tasks',
+  priority: 'med',
+  dueAt: null,
+  remindAt: null,
+  position: 0,
+  createdAt: '',
+  updatedAt: '',
+  completedAt: null,
+  archivedAt: null,
+  ...over,
+});
+
+describe('widget ordering', () => {
+  it('soonest due first, undated last in board order', () => {
+    const list = [
+      task({ title: 'undated-2', position: 2 }),
+      task({ title: 'later', dueAt: '2026-12-09T09:00:00.000Z', position: 0 }),
+      task({ title: 'undated-1', position: 1 }),
+      task({ title: 'soon', dueAt: '2026-12-02T09:00:00.000Z', position: 3 }),
+    ];
+    expect(list.sort(compareForWidget).map((t) => t.title)).toEqual(['soon', 'later', 'undated-1', 'undated-2']);
+  });
+
+  it('only the default category, Doing → To do → Done (done optional), no archived', () => {
+    const list = [
+      task({ title: 'todo' }),
+      task({ title: 'doing', status: 'doing' }),
+      task({ title: 'done', status: 'done' }),
+      task({ title: 'other', categoryId: 'work' }),
+      task({ title: 'archived', archivedAt: '2026-01-01T00:00:00.000Z' }),
+    ];
+    const names = (showDone: boolean) =>
+      widgetSections(list, 'tasks', showDone).map((s) => [s.status, s.tasks.map((t) => t.title)]);
+    expect(names(false)).toEqual([
+      ['doing', ['doing']],
+      ['todo', ['todo']],
+    ]);
+    expect(names(true)).toEqual([
+      ['doing', ['doing']],
+      ['todo', ['todo']],
+      ['done', ['done']],
+    ]);
+    expect(widgetSections(list, undefined, true)).toEqual([]);
+  });
+});
+
+describe('widget UI', () => {
+  it('lists Tasks-category tasks with due + priority, and updates live', async () => {
+    const work = fake.board.categories.findByName('Work')!;
+    fake.board.tasks.create({ title: 'Pay rent', priority: 'high', dueAt: '2020-01-01T09:00:00.000Z' });
+    fake.board.tasks.create({ title: 'Work thing', categoryId: work.id });
+    render(<WidgetApp api={fake.api} />);
+
+    const todo = await screen.findByRole('region', { name: 'To do' });
+    const row = within(todo).getByText('Pay rent').closest('li')!;
+    expect(within(row).getByText('HIGH')).toBeInTheDocument();
+    expect(row.querySelector('.wrow__due--overdue')).not.toBeNull();
+    expect(screen.queryByText('Work thing')).toBeNull();
+
+    act(() => void fake.external((b) => b.tasks.create({ title: 'From Claude' })));
+    expect(await screen.findByText('From Claude')).toBeInTheDocument();
+  });
+
+  it('the checkbox completes; done tasks show only with the toggle, which is remembered', async () => {
+    const t = fake.board.tasks.create({ title: 'Water plants' });
+    render(<WidgetApp api={fake.api} />);
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Mark “Water plants” as done' }));
+    await waitFor(() => expect(fake.board.tasks.get(t.id)!.status).toBe('done'));
+    await waitFor(() => expect(screen.queryByText('Water plants')).toBeNull());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show done tasks' }));
+    const done = await screen.findByRole('region', { name: 'Done' });
+    expect(within(done).getByText('Water plants')).toBeInTheDocument();
+    expect((await fake.api.app.getSettings()).widgetShowDone).toBe(true);
+
+    await userEvent.click(within(done).getByRole('checkbox', { name: 'Mark “Water plants” as not done' }));
+    await waitFor(() => expect(fake.board.tasks.get(t.id)!.status).toBe('doing'));
+  });
+
+  it('quick-add creates a task in Tasks / To do', async () => {
+    render(<WidgetApp api={fake.api} />);
+    await screen.findByText('Nothing here. Add a task below.');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Add to Tasks…' }), 'Buy milk{Enter}');
+    await waitFor(() => expect(fake.board.tasks.list().map((t) => t.title)).toEqual(['Buy milk']));
+    const created = fake.board.tasks.list()[0]!;
+    expect(created.status).toBe('todo');
+    expect(created.categoryId).toBe(fake.board.categories.getDefault().id);
+    expect(screen.getByRole('textbox', { name: 'Add to Tasks…' })).toHaveValue('');
+  });
+
+  it('clicking a task opens it in the main window; close turns the widget off', async () => {
+    const t = fake.board.tasks.create({ title: 'Call mom' });
+    await fake.api.app.toggleWidget();
+    render(<WidgetApp api={fake.api} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Open “Call mom”' }));
+    expect(fake.openedTasks).toEqual([t.id]);
+    await userEvent.click(screen.getByRole('button', { name: 'Close widget' }));
+    await waitFor(async () => expect((await fake.api.app.getSettings()).widgetEnabled).toBe(false));
+  });
+
+  it('opacity slider saves the setting', async () => {
+    render(<WidgetApp api={fake.api} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Opacity' }));
+    const slider = screen.getByRole('slider', { name: 'Opacity' });
+    fireEvent.change(slider, { target: { value: '90' } });
+    await waitFor(async () => expect((await fake.api.app.getSettings()).widgetOpacity).toBeCloseTo(0.9));
+  });
+});

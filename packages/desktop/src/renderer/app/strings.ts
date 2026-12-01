@@ -105,6 +105,16 @@ export const t = {
     hotkeyNeedsModifier: 'Use Ctrl, Alt or Win plus one key.',
   },
 
+  widget: {
+    title: 'Tasks',
+    showDone: 'Show done tasks',
+    opacity: 'Opacity',
+    close: 'Close widget',
+    quickAdd: 'Add to Tasks…',
+    empty: 'Nothing here. Add a task below.',
+    open: (title: string) => `Open “${title}”`,
+  },
+
   confirm: 'Confirm',
   cancel: 'Cancel',
   delete: 'Delete',

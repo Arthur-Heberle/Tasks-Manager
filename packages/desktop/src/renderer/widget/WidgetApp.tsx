@@ -1,0 +1,197 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { DEFAULT_SETTINGS, WIDGET_OPACITY_MIN, type Settings, type Task, type TaskBoardApi } from '../../shared/api.js';
+import { t } from '../app/strings.js';
+import { Checkbox } from '../views/shared/Checkbox.js';
+import { formatDay, isOverdue } from '../views/shared/dates.js';
+import { Icon } from '../views/shared/Icon.js';
+import { TaskDataProvider, useTaskData } from '../views/useTaskData.js';
+import { widgetSections } from './order.js';
+
+/** The always-on-top widget: tasks of the default "Tasks" category, check off, quick-add. */
+export function WidgetApp({ api }: { api: TaskBoardApi }) {
+  const [error, setError] = useState<string | null>(null);
+  const onError = useCallback((e: Error) => setError(e.message), []);
+  return (
+    <TaskDataProvider api={api} onError={onError}>
+      <Widget api={api} error={error} clearError={() => setError(null)} onError={onError} />
+    </TaskDataProvider>
+  );
+}
+
+/** Settings for the widget. Re-read on data-changed, which main also sends when display settings change. */
+function useWidgetSettings(api: TaskBoardApi, onError: (e: Error) => void) {
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      api.app.getSettings().then(
+        (s) => alive && setSettings(s),
+        (e: Error) => onError(e),
+      );
+    void load();
+    const off = api.onDataChanged(() => void load());
+    return () => {
+      alive = false;
+      off();
+    };
+  }, [api, onError]);
+  const update = useCallback(
+    async (patch: Partial<Settings>) => {
+      setSettings((s) => ({ ...s, ...patch }));
+      try {
+        setSettings(await api.app.setSettings(patch));
+      } catch (e) {
+        onError(e as Error);
+      }
+    },
+    [api, onError],
+  );
+  return { settings, update };
+}
+
+function Widget({
+  api,
+  error,
+  clearError,
+  onError,
+}: {
+  api: TaskBoardApi;
+  error: string | null;
+  clearError: () => void;
+  onError: (e: Error) => void;
+}) {
+  const { tasks, defaultCategory, status, actions } = useTaskData();
+  const { settings, update } = useWidgetSettings(api, onError);
+  const [showOpacity, setShowOpacity] = useState(false);
+  const [title, setTitle] = useState('');
+  const sections = useMemo(
+    () => widgetSections(tasks, defaultCategory?.id, settings.widgetShowDone),
+    [tasks, defaultCategory, settings.widgetShowDone],
+  );
+
+  const add = async () => {
+    const trimmed = title.trim();
+    if (!trimmed || !defaultCategory) return;
+    const created = await actions.createTask({ title: trimmed, categoryId: defaultCategory.id });
+    if (created) setTitle('');
+  };
+
+  const openTask = (task: Task) => api.app.openTask(task.id).catch(onError);
+
+  return (
+    <div className="widget">
+      <header className="widget__head">
+        <span className="widget__title">{defaultCategory?.name ?? t.widget.title}</span>
+        <div className="widget__tools">
+          <button
+            className={`icon-btn icon-btn--sm${settings.widgetShowDone ? ' is-on' : ''}`}
+            aria-pressed={settings.widgetShowDone}
+            aria-label={t.widget.showDone}
+            title={t.widget.showDone}
+            onClick={() => void update({ widgetShowDone: !settings.widgetShowDone })}
+          >
+            <Icon name="check" />
+          </button>
+          <button
+            className={`icon-btn icon-btn--sm${showOpacity ? ' is-on' : ''}`}
+            aria-expanded={showOpacity}
+            aria-label={t.widget.opacity}
+            title={t.widget.opacity}
+            onClick={() => setShowOpacity((v) => !v)}
+          >
+            <Icon name="sliders" />
+          </button>
+          <button
+            className="icon-btn icon-btn--sm"
+            aria-label={t.widget.close}
+            title={t.widget.close}
+            onClick={() => void api.app.toggleWidget().catch(onError)}
+          >
+            <Icon name="close" />
+          </button>
+        </div>
+      </header>
+
+      {showOpacity && (
+        <label className="widget__opacity">
+          <span>{t.widget.opacity}</span>
+          <input
+            type="range"
+            min={WIDGET_OPACITY_MIN * 100}
+            max={100}
+            step={5}
+            aria-label={t.widget.opacity}
+            value={Math.round(settings.widgetOpacity * 100)}
+            onChange={(e) => void update({ widgetOpacity: Number(e.target.value) / 100 })}
+          />
+          <span className="widget__pct">{Math.round(settings.widgetOpacity * 100)}%</span>
+        </label>
+      )}
+
+      <div className="widget__list">
+        {status === 'ready' && sections.length === 0 && <p className="widget__empty">{t.widget.empty}</p>}
+        {sections.map((section) => (
+          <section key={section.status} aria-label={t.status[section.status]}>
+            <h2 className="widget__section">{t.status[section.status]}</h2>
+            <ul>
+              {section.tasks.map((task) => {
+                const done = task.status === 'done';
+                const overdue = isOverdue(task);
+                return (
+                  <li key={task.id} className={`wrow${done ? ' wrow--done' : ''}`}>
+                    <Checkbox
+                      checked={done}
+                      label={done ? t.markNotDone(task.title) : t.markDone(task.title)}
+                      onChange={(checked) =>
+                        void (checked ? actions.completeTask(task.id) : actions.uncompleteTask(task.id))
+                      }
+                    />
+                    <button className="wrow__title" aria-label={t.widget.open(task.title)} onClick={() => void openTask(task)}>
+                      {task.title}
+                    </button>
+                    {settings.visiblePriorities.includes(task.priority) && (
+                      <span className={`prio prio--${task.priority} wrow__prio`}>{t.priority[task.priority]}</span>
+                    )}
+                    {task.dueAt && (
+                      <span className={`wrow__due${overdue ? ' wrow__due--overdue' : ''}`} title={overdue ? t.overdue : undefined}>
+                        {formatDay(task.dueAt)}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
+
+      {error && (
+        <p className="widget__error" role="alert" onClick={clearError}>
+          {error}
+        </p>
+      )}
+
+      <form
+        className="widget__add"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void add();
+        }}
+      >
+        <Icon name="plus" />
+        <input
+          aria-label={t.widget.quickAdd}
+          placeholder={t.widget.quickAdd}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setTitle('');
+              e.currentTarget.blur();
+            }
+          }}
+        />
+      </form>
+    </div>
+  );
+}
