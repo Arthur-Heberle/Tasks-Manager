@@ -57,6 +57,22 @@ installer with no admin prompt. It installs to `%LOCALAPPDATA%\Programs\taskboar
 See [docs/domains/mcp.md](docs/domains/mcp.md) for how to register it in Claude Code or other agents.
 Uninstalling removes the app **and** `%APPDATA%\TaskBoard` (your tasks). Export them first if you want to keep them.
 From 1.1.0 the app updates itself from GitHub Releases (asks before restarting). Publish a version with `npm run release`.
+Never uninstall to update (that deletes the tasks): install over the app or let the in-app updater do it.
+
+## After every implementation: commit, push, release
+
+When a feature or fix is finished, `npm run typecheck` and `npm test` pass, and the docs are updated:
+
+1. **Bump the version** in `packages/desktop/package.json`: minor for new features (`1.1.0` → `1.2.0`),
+   patch for fixes only (`1.1.0` → `1.1.1`).
+2. **Commit and push** (plain messages, no Claude attribution or `Co-Authored-By` lines).
+3. **Release**: run `npm run release` from the repo root. It checks that the tree is clean and pushed, builds the
+   installer and publishes the GitHub release `v<version>`. The installed app then offers the update.
+   - If running it yourself is blocked (permission prompt or auto-mode denial), ask the user to type
+     `! npm run release` in the Claude Code prompt. In their own PowerShell it is `npm.cmd run release`
+     (`npm.ps1` is blocked by the execution policy).
+   - Then confirm it: `gh release view v<version>` must list `latest.yml`, the `.exe` and the `.exe.blockmap`,
+     and it must not be a draft or pre-release.
 
 ## Documentation
 
