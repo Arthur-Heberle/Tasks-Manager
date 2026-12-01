@@ -52,6 +52,7 @@ Uninstalling removes the app **and** `%APPDATA%\TaskBoard` (your tasks). Export 
 
 ## Documentation
 
+- [README.md](README.md): install and setup guide
 - [RULES.md](RULES.md): rules for working on this project
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): domain-based architecture overview
 - [docs/domains/](docs/domains/): one document per domain

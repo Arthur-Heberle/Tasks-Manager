@@ -128,7 +128,8 @@ points it at another file.
 
 ## `/next-task` skill
 A user-scope Claude Code skill at `~/.claude/skills/next-task/SKILL.md`: pick the top task in
-Doing, do it, add a note, mark it done. Every write still asks for approval.
+Doing, do it, add a note, mark it done. Every write still asks for approval. Its source is kept in the repo at
+[`skills/next-task/SKILL.md`](../../skills/next-task/SKILL.md); the README explains how to copy it there.
 
 ## Decisions
 - `delete_task` archives only. No restore or purge through MCP.
