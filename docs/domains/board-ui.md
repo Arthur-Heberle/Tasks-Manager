@@ -1,13 +1,14 @@
 # Domain: board-ui
 
 ## Purpose
-The main window's React UI: the Kanban board.
+The Kanban board: the **first view** registered in the [views](views.md) framework. It uses
+the shared `useTaskData()` hook and the shared `TaskCard`, drawer and filter components.
 
 ## Responsibilities
 - Three columns: To do / Doing / Done.
 - Drag & drop between and within columns (`@dnd-kit`), which persists status and position.
 - Each card has a **square checkbox with rounded corners** to mark the task as done
-  (calls `tasks.complete`).
+  (calls `tasks.complete`). Unchecking calls `tasks.uncomplete`, which moves it to Doing.
 - Category filter chips, plus priority and due-date badges on cards.
 - Quick-add bar (title + optional category).
 - Task detail drawer: edit all fields, see and add notes (shows author me/claude).
@@ -21,7 +22,7 @@ The main window's React UI: the Kanban board.
 - None (leaf adapter).
 
 ## Depends on
-- desktop-shell IPC contract
+- [views](views.md) (registry, `useTaskData()`, shared components)
 
 ## Used by
 - end user

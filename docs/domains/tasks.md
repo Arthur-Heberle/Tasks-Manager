@@ -21,7 +21,7 @@ The core of the app. A task is one item on the Kanban board.
 | title | string | required, non-empty |
 | description | string \| null | markdown |
 | status | `todo` \| `doing` \| `done` | default `todo` |
-| category_id | string \| null | references [categories](categories.md) |
+| category_id | string | required. References [categories](categories.md). Defaults to the **Tasks** category when not given |
 | priority | `low` \| `med` \| `high` | |
 | due_at | ISO datetime \| null | |
 | remind_at | ISO datetime \| null | |
@@ -35,6 +35,7 @@ The core of the app. A task is one item on the Kanban board.
 - `update(id, patch) → Task`
 - `move(id, status, position?) → Task`
 - `complete(id) → Task`
+- `uncomplete(id) → Task` (status → `doing`, clears `completed_at`)
 - `delete(id) → void`
 - `list(filter?: { status?, categoryId?, dueBefore?, search? }) → Task[]`
 
@@ -50,16 +51,15 @@ Repository interface: `TaskRepository` (implemented in persistence).
 - All contract functions are covered by unit tests using an in-memory repository.
 - Moving to `done` sets `completed_at`. Moving out of `done` clears it.
 - `list` returns tasks ordered by `position` within each status.
+- Creating a task without a category puts it in the **Tasks** category.
+- `uncomplete` moves a done task to `doing`.
 
 ## UI note
 Every task is shown with a **square checkbox with rounded corners** to mark it as done
 (see [board-ui](board-ui.md) and [widget](widget.md)). Checking it calls `complete(id)`.
+Unchecking a done task calls `uncomplete(id)`, which moves it to **`doing`**.
 
 ## Open questions
-- When a task is created without a category, should it go to the default **Tasks** category
-  (making `category_id` required) or stay without a category?
-- Unchecking a done task's checkbox: move it back to which status (`todo` or `doing`)?
 - Default priority when none is given?
-- Should moving a task out of `done` clear `completed_at` (assumed above, needs confirmation)?
 - Where does a newly created task go in its column: top or bottom?
 - Hard delete or soft delete (archive)?

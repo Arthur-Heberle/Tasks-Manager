@@ -8,7 +8,7 @@ criteria, so a single Claude session can be handed one domain and build it on it
 
 ```
             ┌─────────────────────── adapters ───────────────────────┐
-            │ desktop-shell   board-ui   widget   mcp   cli (phase 2) │
+            │ desktop-shell   views/board-ui   widget   mcp   cli (p2)│
             └──────────────────────────┬──────────────────────────────┘
                                        │ uses services
             ┌──────────────────────────▼──────────────────────────────┐
@@ -40,7 +40,8 @@ criteria, so a single Claude session can be handed one domain and build it on it
 | reminders | domain + desktop runner | [reminders.md](domains/reminders.md) |
 | persistence | infrastructure | [persistence.md](domains/persistence.md) |
 | desktop-shell | adapter (Electron main) | [desktop-shell.md](domains/desktop-shell.md) |
-| board-ui | adapter (React renderer) | [board-ui.md](domains/board-ui.md) |
+| views (dashboards) | adapter (React renderer) | [views.md](domains/views.md) |
+| board-ui | adapter, first view | [board-ui.md](domains/board-ui.md) |
 | widget | adapter (Electron window + React) | [widget.md](domains/widget.md) |
 | mcp | adapter (Claude Code) | [mcp.md](domains/mcp.md) |
 | cli | adapter (phase 2) | [cli.md](domains/cli.md) |
@@ -60,7 +61,7 @@ packages/
     src/index.ts    composition: createServices(dbPath)
   desktop/
     src/main/       desktop-shell, reminders runner, widget window
-    src/renderer/   board-ui, widget-ui
+    src/renderer/   views/ (registry, useTaskData, shared components, board/ = Kanban), widget-ui
   mcp/
     src/            MCP tools → core services
   cli/              phase 2
@@ -80,7 +81,7 @@ packages/
 1. Domains in `core` (tasks, categories, notes, reminders) + tests
 2. persistence
 3. mcp (usable from Claude Code before any UI exists)
-4. board-ui
+4. views framework + board-ui (first view)
 5. desktop-shell
 6. widget and the reminders runner
 7. Packaging (electron-builder installer)

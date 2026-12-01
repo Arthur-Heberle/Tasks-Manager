@@ -22,7 +22,9 @@ Seeds: **Tasks** (default, permanent), Study, Work, Personal.
 
 ## Default category: "Tasks"
 - Exactly one category, **Tasks**, is the main/default category (`is_default = true`).
-- It can never be deleted.
+- It can never be deleted, but it **can be renamed and recolored**. Code must identify it by
+  `is_default`, never by its name.
+- Tasks created without a category go here.
 - When any other category is deleted, all its tasks are moved to **Tasks**.
 - The [widget](widget.md) shows the tasks of this category.
 
@@ -49,4 +51,3 @@ Repository interface: `CategoryRepository`.
 
 ## Open questions
 - Default seed colors?
-- Can the **Tasks** category be renamed or recolored?

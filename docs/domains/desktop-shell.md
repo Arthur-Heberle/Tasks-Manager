@@ -37,4 +37,6 @@ between UI and core services.
 
 ## Open questions
 - Should the hotkey be configurable in a settings screen?
+- To save RAM while hidden in the tray, should windows be destroyed on hide (about 60–80 MB
+  instead of about 150 MB, but reopening takes about 0.5 s) or kept alive (instant reopen)?
 - Default for "Start with Windows": on or off after install?
