@@ -55,6 +55,14 @@ export type WidgetMode = (typeof WIDGET_MODES)[number];
 
 export const ROADMAP_ZOOMS = ['day', 'week', 'month'] as const;
 export type RoadmapZoom = (typeof ROADMAP_ZOOMS)[number];
+export const ROADMAP_LAYOUTS = ['horizontal', 'vertical'] as const;
+export type RoadmapLayout = (typeof ROADMAP_LAYOUTS)[number];
+/** Visual zoom of the Roadmap timeline (1 = 100%). */
+export const ROADMAP_SCALE_MIN = 0.25;
+export const ROADMAP_SCALE_MAX = 2;
+/** With auto time scale on: zooming out below / in above these switches Day / Week / Month. */
+export const ROADMAP_AUTO_OUT = 0.5;
+export const ROADMAP_AUTO_IN = 2;
 
 export interface Settings {
   theme: Theme;
@@ -82,6 +90,12 @@ export interface Settings {
   roadmapCategoryFilter: string[];
   /** Roadmap time scale. */
   roadmapZoom: RoadmapZoom;
+  /** Roadmap timeline direction (the last one used). */
+  roadmapLayout: RoadmapLayout;
+  /** Visual zoom of the Roadmap, per layout (0.25–2). */
+  roadmapScale: Record<RoadmapLayout, number>;
+  /** Zooming out below 50% / in past 200% switches the Roadmap time scale (Day / Week / Month). */
+  roadmapAutoScale: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -98,6 +112,9 @@ export const DEFAULT_SETTINGS: Settings = {
   categoryFilter: [],
   roadmapCategoryFilter: [],
   roadmapZoom: 'week',
+  roadmapLayout: 'horizontal',
+  roadmapScale: { horizontal: 1, vertical: 1 },
+  roadmapAutoScale: true,
 };
 
 export const WIDGET_OPACITY_MIN = 0.4;

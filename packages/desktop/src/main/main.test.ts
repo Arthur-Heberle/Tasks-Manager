@@ -51,6 +51,19 @@ describe('settings store', () => {
     store.set({ roadmapCategoryFilter: ['a', 'b', 'a'], roadmapZoom: 'month' });
     expect(createSettingsStore(file).get()).toMatchObject({ roadmapCategoryFilter: ['a', 'b'], roadmapZoom: 'month' });
     expect(() => store.set({ roadmapZoom: 'year' as never })).toThrow(/roadmapZoom/);
+    expect(store.get().roadmapLayout).toBe('horizontal');
+    store.set({ roadmapLayout: 'vertical' });
+    expect(createSettingsStore(file).get().roadmapLayout).toBe('vertical');
+    expect(() => store.set({ roadmapLayout: 'diagonal' as never })).toThrow(/roadmapLayout/);
+    expect(store.get().roadmapScale).toEqual({ horizontal: 1, vertical: 1 });
+    store.set({ roadmapScale: { horizontal: 0.5, vertical: 1.25 } });
+    expect(createSettingsStore(file).get().roadmapScale).toEqual({ horizontal: 0.5, vertical: 1.25 });
+    expect(() => store.set({ roadmapScale: { horizontal: 3, vertical: 1 } })).toThrow(/roadmapScale/);
+    expect(() => store.set({ roadmapScale: { horizontal: 1 } as never })).toThrow(/roadmapScale/);
+    expect(store.get().roadmapAutoScale).toBe(true);
+    store.set({ roadmapAutoScale: false });
+    expect(createSettingsStore(file).get().roadmapAutoScale).toBe(false);
+    expect(() => store.set({ roadmapAutoScale: 'yes' as never })).toThrow(/roadmapAutoScale/);
   });
 
   it('ignores a corrupt file and invalid keys in it', () => {

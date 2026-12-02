@@ -20,7 +20,7 @@ export function TaskDialog({
   defaultCategoryId?: string;
   onClose: () => void;
 }) {
-  const { categories, milestones, defaultCategory, actions } = useTaskData();
+  const { categories, categoryById, milestones, defaultCategory, actions } = useTaskData();
   const [title, setTitle] = useState('');
   const [due, setDue] = useState(date ?? dateInputFromIso(new Date().toISOString()));
   const [categoryId, setCategoryId] = useState(defaultCategoryId ?? defaultCategory?.id ?? '');
@@ -72,28 +72,41 @@ export function TaskDialog({
             </select>
           </label>
         </div>
-        <div className="milestone-form__row">
-          <label className="milestone-form__field">
-            <span>{t.drawer.priority}</span>
-            <select className="input" value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
-              {PRIORITIES.map((p) => (
-                <option key={p} value={p}>
-                  {t.priorityName[p]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="milestone-form__field">
-            <span>{t.drawer.milestone}</span>
-            <select className="input" value={milestoneId} onChange={(e) => setMilestoneId(e.target.value)}>
-              <option value="">{t.drawer.noMilestone}</option>
-              {milestones.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.title} · {formatDay(m.date)}
-                </option>
-              ))}
-            </select>
-          </label>
+        <label className="milestone-form__field">
+          <span>{t.drawer.priority}</span>
+          <select className="input" value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
+            {PRIORITIES.map((p) => (
+              <option key={p} value={p}>
+                {t.priorityName[p]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="milestone-form__field">
+          <span id="task-dialog-milestone">{t.drawer.milestone}</span>
+          {/* Every milestone is visible: pick one directly (◆ in its category color + name). */}
+          <div className="ms-picker" role="radiogroup" aria-labelledby="task-dialog-milestone">
+            {[null, ...milestones].map((m) => {
+              const id = m?.id ?? '';
+              const on = milestoneId === id;
+              const color = m ? (categoryById.get(m.categoryId)?.color ?? 'var(--muted)') : undefined;
+              return (
+                <button
+                  key={id || 'none'}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  className={`ms-picker__item${on ? ' is-on' : ''}`}
+                  style={color ? { ['--cat' as string]: color } : undefined}
+                  title={m ? `${m.title} · ${formatDay(m.date)}` : undefined}
+                  onClick={() => setMilestoneId(id)}
+                >
+                  {m && <span className="ms-picker__diamond" aria-hidden="true" />}
+                  <span className="ms-picker__name">{m ? m.title : t.drawer.noMilestone}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
         <label className="milestone-form__field">
           <span>{t.milestone.description}</span>

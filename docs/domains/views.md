@@ -30,7 +30,7 @@ without changing existing ones.
   noteCounts, `version` and `actions`. Moves and complete/uncomplete are optimistic. Failed actions
   go to an error toast instead of throwing.
 - `views/viewState.tsx`: shared UI state. Category filter (multi-select, empty = All), search,
-  and which task the drawer shows.
+  and which task the drawer shows. Switching views closes the drawer.
 - Shared blocks in `views/shared/`: `TaskCard`, `Checkbox` (rounded square), `FilterChips` (+ category
   menu and Manage dialog), `DetailDrawer`, `NotesPanel`, `NotesFlyout` (slides out of the card's
   right edge, or the left one when there's no room), `Markdown` (view + editor with live preview, no raw
@@ -42,27 +42,62 @@ without changing existing ones.
 ## Roadmap view (`views/roadmap/`)
 The second dashboard, between Board and Archive. It needed new data (subtasks, milestones, bulk task
 actions), which was agreed with the user and added to the domains + IPC contract first.
-- **Contents**: tasks **with a due date** (done ones dimmed, archived ones hidden) and every
-  [milestone](milestones.md), on **one horizontal time axis**. Overlapping items stack into rows, colored by
-  category. Milestones are ◆ markers in a band above the tasks, with a dashed line down the timeline.
-  A line marks today.
-- **Zoom**: Day / Week / Month (`settings.roadmapZoom`). It opens scrolled to today; "Today" scrolls back.
+- **Contents**: tasks **with a due date** (done ones struck through, archived ones hidden) and every
+  [milestone](milestones.md) on one **calendar line** that always shows (even with no tasks) and scrolls:
+  one tick per day / week / month (zoom), from the oldest of today, the first created non-archived task and
+  the oldest item, to 1 year from today (or the last item, if later). Empty periods are compact ticks; a
+  period with items grows to fit them (in horizontal, empty ticks are 20px wide and only major ticks and
+  today keep a label). Today's tick is highlighted. Design: `Roadmap.html` (Inter + Space Grotesk, bundled via `@fontsource`; colors
+  mapped onto the Light/Dark tokens).
+- **Layout**: Horizontal / Vertical switch, saved in `settings.roadmapLayout` (default horizontal).
+  - Vertical: the line runs down the middle; items alternate left / right with their date on the other side.
+  - Horizontal: the mirror: the line runs across the middle; items alternate above / below.
+  - Small window (Roadmap narrower than 720px, container query): vertical puts the line on the left and
+    every card on the right.
+- **Task card**: status dot on the line; status pill (To do / Doing / Done), priority label (only the
+  priorities chosen in Settings, same rule as the Board), category, done checkbox,
+  subtask counter, title, summary (first line of the description). The date side shows the due date
+  (red when overdue) and "In 3 days" / "2 days late".
+  **Click** a card to open it in place: description (markdown), Due date | Category | Milestone, progress
+  bar (subtasks), the tickable [subtask](subtasks.md) checklist, priority tag and "Open details" (the
+  drawer). Several cards can be open; clicking again closes one. "Open all / Close all" in the toolbar.
+- **Notes** (`roadmap/StickyNotes.tsx`): the latest note sits above the card (outside it, just overlapping its
+  top edge; the card keeps its normal shape) as a sticky note (paper
+  yellow, tilted, folded corner; author · time; "+N" when there are more). Hovering opens all notes, newest
+  first, with Edit (one plain text field, no markdown preview; Ctrl+Enter saves, Esc cancels) / Delete. The card's note button (with the count; shown on hover when there are none)
+  opens a blank sticky note to write one (Ctrl+Enter or Add; Esc or a click outside cancels).
+- **Milestones**: ◆ markers on the line at their date, with title and linked-task count. Click to edit
+  (title, date, category, description, delete). "New milestone" creates one.
+- **Zoom**: Day / Week / Month (`settings.roadmapZoom`). It sets the ticks on the line, the
+  **sticky date** (top in vertical, left in horizontal; it follows the scroll: "Wed, Dec 2, 2026" /
+  "Week of Nov 30, 2026" / "December 2026") and the unit of a drag step. It opens scrolled to today's
+  tick; "Today" scrolls back.
+- **Visual zoom** (scale, 25%–200%): Ctrl + mouse wheel (or touchpad pinch) zooms toward the cursor;
+  the toolbar has − / % / + (the % resets to 100%). Saved per layout in `settings.roadmapScale`
+  (`{ horizontal, vertical }`). Implemented with CSS `zoom` on the timeline content, eased every animation
+  frame (wheel steps add up on the target) and committed to settings once it settles.
+  **Auto time scale** (toolbar checkbox, `settings.roadmapAutoScale`, on by default): zooming out below 50%
+  switches to the next coarser scale (Day → Week → Month), zooming in past 200% to the next finer one; the
+  zoom goes back to 100% and the date under the cursor stays in view.
 - **Filter**: its own category chips (`FilterChips` with `selected` / `onToggle` / `onClear`), saved in
   `settings.roadmapCategoryFilter`, independent from the Board's. The header search applies too.
-- **Click** a task to expand it in place: due date, category, milestone, priority, description (markdown),
-  the [subtask](subtasks.md) checklist (tick, edit notes) and "Open details" (the detail drawer).
-  Click a milestone to edit it (title, date, category, description, delete). "New milestone" creates one.
-- **Add a task**: "New task", or double-click an empty day on the timeline (that day is pre-filled). The dialog
-  asks title, due date (required, default today), category (default: the selected Roadmap chip when exactly one
-  is selected, else Tasks), priority, milestone and description. New tasks go to To do.
-- **Drag** an item along the axis to change its date. It snaps to whole days and keeps the time of day.
+- **Add a task**: "New task", or double-click empty space on the line: the dialog gets the date of the
+  tick or item just before the spot (today if none). It asks title, due date, category (default: the selected
+  Roadmap chip when exactly one is selected, else Tasks), priority, milestone (every milestone shown as a
+  choice: ◆ in its category color + name, or None) and description. New tasks go to To do.
+- **Drag** a card or milestone along the line (down / right = later): the whole item follows the pointer
+  and its date beside the line updates live to the tick it is over (Dec 11 → Dec 12 → …; week / month
+  zoom moves by whole weeks / calendar months, time of day kept). Nothing is shown on the card. On drop it
+  takes that date and the line re-sorts.
 - **Select**: Ctrl+click toggles an item; Shift+click selects the range in date order from the last
-  clicked item (Ctrl+Shift adds the range). Tasks and milestones can be mixed. Esc clears.
+  clicked item (Ctrl+Shift adds the range). Tasks and milestones can be mixed. Esc clears (then closes
+  open cards).
 - **With a selection**: dragging any selected item moves all of them by the same number of days; the bar
   offers Mark done, Priority, Category (tasks and milestones), Milestone (link / unlink tasks) and Archive
   (tasks archived with Undo; selected milestones deleted after a confirm). Delete key = Archive.
 - A milestone follows a linked task that is dragged past it (domain rule, see milestones).
-- Pure helpers: `timeline.ts` (day ↔ x, range, ticks, row packing, drag snapping) and `selection.ts`.
+- Pure helpers: `timeline.ts` (days, zoom shifts, line range, slots, tick / sticky labels, visual zoom)
+  and `selection.ts`.
 
 ## Decisions (session 2)
 - Saved custom views: no. Future dashboards: undecided.

@@ -14,10 +14,14 @@ while the desktop app is closed.
 - **Easy interaction first**: drag tasks, check them off, quick-add.
 - **Kanban board**: columns To do / Doing / Done, with drag & drop. It is the first of several
   planned **dashboards (views)**. The UI is built so new dashboards can be added easily.
-- **Roadmap**: a second dashboard. Dated tasks and milestones on one horizontal timeline (Day / Week / Month),
-  with its own saved category filter. Add tasks with "New task" or by double-clicking a day. Drag to change dates,
-  click a task to expand it (description, subtasks),
-  Ctrl+click / Shift+click to select several and change them together.
+- **Roadmap**: a second dashboard. Dated tasks and milestones on a calendar line (ticks per day / week / month,
+  always shown, up to 1 year ahead), **vertical or horizontal** (switch, remembered). Cards alternate sides with their date on the other side; milestones are ◆
+  markers on the line; a sticky date follows the scroll (Day / Week / Month zoom). Visual zoom 25%–200% with
+  Ctrl + wheel or − / % / + (saved per layout). Its own saved category filter.
+  Click a card to open it (several at once, Open all / Close all). Notes show as sticky notes on the card (hover
+  for all; the note button adds one). Add tasks with "New task" or by double-clicking
+  the line. Drag along the line to change dates: the date beside the line follows tick by tick. Ctrl+click / Shift+click to select several and
+  change them together. On a small window the line moves left and every card goes on the right.
 - **Categories**: a permanent main category **Tasks** plus Study, Work, Personal… (user-defined,
   with colors and an editable short label like `sdy`, shown on cards when the full name doesn't fit) and multi-select filter
   chips. Deleting a category moves its tasks to **Tasks**.
@@ -46,7 +50,7 @@ while the desktop app is closed.
 ## Stack
 
 - TypeScript, npm workspaces monorepo
-- Electron + React + Vite (desktop app), `@dnd-kit` (drag & drop)
+- Electron + React + Vite (desktop app), `@dnd-kit` (drag & drop), Inter + Space Grotesk via `@fontsource` (bundled, offline)
 - SQLite via `better-sqlite3` (WAL mode), stored at `%APPDATA%\TaskBoard\tasks.db` (Linux: `~/TaskBoard/tasks.db`)
 - `@modelcontextprotocol/sdk` (MCP server, stdio)
 - vitest (tests), electron-builder (Windows installer; Linux AppImage + .deb, built on release by GitHub Actions)

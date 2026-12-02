@@ -3,6 +3,9 @@ import { dirname } from 'node:path';
 import type { Priority } from '@taskboard/core';
 import {
   DEFAULT_SETTINGS,
+  ROADMAP_LAYOUTS,
+  ROADMAP_SCALE_MAX,
+  ROADMAP_SCALE_MIN,
   ROADMAP_ZOOMS,
   SWITCHERS,
   THEMES,
@@ -90,6 +93,7 @@ function isValid(key: keyof Settings, value: unknown): boolean {
       return isValidAccelerator(value);
     case 'widgetEnabled':
     case 'widgetShowDone':
+    case 'roadmapAutoScale':
       return typeof value === 'boolean';
     case 'widgetMode':
       return (WIDGET_MODES as readonly unknown[]).includes(value);
@@ -97,6 +101,19 @@ function isValid(key: keyof Settings, value: unknown): boolean {
       return typeof value === 'number' && value >= WIDGET_OPACITY_MIN && value <= 1;
     case 'roadmapZoom':
       return (ROADMAP_ZOOMS as readonly unknown[]).includes(value);
+    case 'roadmapLayout':
+      return (ROADMAP_LAYOUTS as readonly unknown[]).includes(value);
+    case 'roadmapScale':
+      return (
+        typeof value === 'object' &&
+        value !== null &&
+        !Array.isArray(value) &&
+        Object.keys(value).length === ROADMAP_LAYOUTS.length &&
+        ROADMAP_LAYOUTS.every((l) => {
+          const v = (value as Record<string, unknown>)[l];
+          return typeof v === 'number' && v >= ROADMAP_SCALE_MIN && v <= ROADMAP_SCALE_MAX;
+        })
+      );
     case 'categoryFilter':
     case 'roadmapCategoryFilter':
       return (
@@ -113,7 +130,9 @@ function assign(settings: Settings, key: keyof Settings, value: unknown): void {
       ? PRIORITIES.filter((p) => (value as Priority[]).includes(p))
       : key === 'categoryFilter' || key === 'roadmapCategoryFilter'
         ? [...new Set(value as string[])]
-        : value;
+        : key === 'roadmapScale'
+          ? { ...(value as Settings['roadmapScale']) }
+          : value;
   (settings as unknown as Record<string, unknown>)[key] = normalized;
 }
 
@@ -123,5 +142,6 @@ function clone(settings: Settings): Settings {
     visiblePriorities: [...settings.visiblePriorities],
     categoryFilter: [...settings.categoryFilter],
     roadmapCategoryFilter: [...settings.roadmapCategoryFilter],
+    roadmapScale: { ...settings.roadmapScale },
   };
 }

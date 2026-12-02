@@ -5,52 +5,100 @@ import { App } from '../../app/App.js';
 import { createFakeApi, type FakeApi } from '../../test/fakeApi.js';
 import { dateInputFromIso, dueFromDateInput } from '../shared/dates.js';
 import { EMPTY_SELECTION, clickSelection, pruneSelection } from './selection.js';
-import { PX_PER_DAY, addDays, daysBetween, daysFromDelta, packRows, ticks, visibleRange, xOf } from './timeline.js';
+import {
+  addDays,
+  autoZoom,
+  buildSlots,
+  daysBetween,
+  isMajorTick,
+  lineRange,
+  relativeDays,
+  shiftByZoom,
+  slotIndex,
+  anchoredScroll,
+  clampScale,
+  stepDays,
+  stepScale,
+  stickyLabel,
+  tickLabel,
+  wheelScale,
+} from './timeline.js';
 
 describe('timeline (pure)', () => {
   const today = new Date(2026, 11, 2, 15); // Wed 2 Dec 2026
+  const weekOf = (d: string) => `Week of ${d}`;
 
   it('counts local calendar days, DST-safe', () => {
     expect(daysBetween(new Date(2026, 2, 28, 23), new Date(2026, 2, 30, 1))).toBe(2);
     expect(daysBetween(today, addDays(today, -3))).toBe(-3);
+    expect(relativeDays(addDays(today, 4), today)).toBe(4);
   });
 
-  it('covers today and every item with padding; week zoom starts on a Monday, month zoom on the 1st', () => {
-    const week = visibleRange([new Date(2027, 0, 20)], 'week', today);
-    expect(week.start.getDay()).toBe(1);
-    expect(week.start <= addDays(today, -42)).toBe(true);
-    expect(xOf(new Date(2027, 0, 20), week, 'week')).toBeLessThan(week.days * PX_PER_DAY.week);
-
-    const month = visibleRange([], 'month', today);
-    expect(month.start.getDate()).toBe(1);
+  it('shifts by days, weeks or calendar months', () => {
+    expect(shiftByZoom(today, 3, 'day')).toEqual(new Date(2026, 11, 5, 15));
+    expect(shiftByZoom(today, -2, 'week')).toEqual(new Date(2026, 10, 18, 15));
+    expect(shiftByZoom(new Date(2027, 0, 31, 9), 1, 'month')).toEqual(new Date(2027, 1, 28, 9));
+    expect(stepDays(new Date(2027, 0, 31, 9), 1, 'month')).toBe(28);
+    expect(stepDays(today, 1, 'week')).toBe(7);
   });
 
-  it('places a day at the centre of its column and snaps drags to whole days', () => {
-    const range = { start: new Date(2026, 11, 1), days: 30 };
-    expect(xOf(new Date(2026, 11, 1, 23, 59), range, 'day')).toBe(PX_PER_DAY.day / 2);
-    expect(xOf(new Date(2026, 11, 3), range, 'week')).toBe(2 * PX_PER_DAY.week + PX_PER_DAY.week / 2);
-    expect(daysFromDelta(PX_PER_DAY.week * 2.4, 'week')).toBe(2);
-    expect(daysFromDelta(-PX_PER_DAY.week * 0.6, 'week')).toBe(-1);
-    expect(Object.is(daysFromDelta(-1, 'week'), -0)).toBe(false);
+  it('labels and groups by day, week or month depending on the zoom', () => {
+    expect(stickyLabel(today, 'day', weekOf, 'en-US')).toBe('Wed, Dec 2, 2026');
+    expect(stickyLabel(today, 'week', weekOf, 'en-US')).toBe('Week of Nov 30, 2026');
+    expect(stickyLabel(today, 'month', weekOf, 'en-US')).toBe('December 2026');
+    expect(tickLabel(new Date(2026, 11, 7), 'week', 'en-US')).toBe('Dec 7');
+    expect(tickLabel(today, 'month', 'en-US')).toBe('Dec 2026');
+    expect([isMajorTick(new Date(2026, 11, 7), 'day'), isMajorTick(new Date(2026, 11, 8), 'day')]).toEqual([true, false]);
   });
 
-  it('labels days, Mondays or month starts depending on the zoom', () => {
-    const range = { start: new Date(2026, 10, 30), days: 40 }; // Mon 30 Nov
-    expect(ticks(range, 'day', 'en-US')).toHaveLength(40);
-    const weeks = ticks(range, 'week', 'en-US');
-    expect(weeks.map((x) => x.label).slice(0, 2)).toEqual(['Nov 30', 'Dec 7']);
-    expect(ticks(range, 'month', 'en-US').map((x) => x.label)).toEqual(['Dec', 'Jan 2027']);
+  it('spans the line from the oldest of today / first created task / oldest item to 1 year ahead or the last item', () => {
+    const r = lineRange(today, [new Date(2026, 10, 3, 10)], [new Date(2026, 10, 20)]);
+    expect(r.start).toEqual(new Date(2026, 10, 3));
+    expect(r.end).toEqual(new Date(2027, 11, 2));
+    expect(lineRange(today, [], [new Date(2028, 4, 1, 9)]).end).toEqual(new Date(2028, 4, 1));
+    expect(lineRange(today, [], []).start).toEqual(new Date(2026, 11, 2));
   });
 
-  it('packs overlapping spans into rows', () => {
-    const { rows, count } = packRows([
-      { id: 'a', left: 0, width: 100 },
-      { id: 'b', left: 50, width: 100 },
-      { id: 'c', left: 120, width: 50 },
-      { id: 'd', left: 160, width: 50 },
-    ]);
-    expect([rows.get('a'), rows.get('b'), rows.get('c'), rows.get('d')]).toEqual([0, 1, 0, 1]);
-    expect(count).toBe(2);
+  it('builds one slot per day / week / month and finds the slot of a date', () => {
+    const start = new Date(2026, 11, 2);
+    const end = new Date(2027, 11, 2);
+    expect(buildSlots(start, end, 'day')).toHaveLength(366);
+    const weeks = buildSlots(start, end, 'week');
+    expect(weeks[0]).toEqual(new Date(2026, 10, 30)); // Monday
+    expect(weeks.every((d) => d.getDay() === 1)).toBe(true);
+    const months = buildSlots(start, end, 'month');
+    expect(months).toHaveLength(13);
+    expect(months[1]).toEqual(new Date(2027, 0, 1));
+    expect(slotIndex(weeks, new Date(2026, 11, 6, 23))).toBe(0);
+    expect(slotIndex(weeks, new Date(2026, 11, 7))).toBe(1);
+    expect(slotIndex(months, new Date(2027, 1, 14))).toBe(2);
+    expect(slotIndex(months, new Date(2020, 0, 1))).toBe(0);
+  });
+});
+
+describe('visual zoom (pure)', () => {
+  it('steps, clamps and keeps the point under the cursor', () => {
+    expect(stepScale(1, 1)).toBe(1.1);
+    expect(stepScale(1, -1)).toBe(0.9);
+    expect(stepScale(0.25, -1)).toBe(0.25);
+    expect(stepScale(2, 1)).toBe(2);
+    expect(stepScale(1.03, -1)).toBe(1);
+    expect(clampScale(5, 0.25, 2)).toBe(2);
+    expect(clampScale(0.1, 0.25, 2)).toBe(0.25);
+    expect(wheelScale(1, -100)).toBeGreaterThan(1);
+    expect(wheelScale(1, 100)).toBeLessThan(1);
+    // Content point at 300 + 100 = 400 → 800 at 2x; to keep it 100px from the edge, scroll to 700.
+    expect(anchoredScroll(300, 100, 1, 2)).toBe(700);
+    expect(anchoredScroll(0, 100, 1, 0.5)).toBe(0);
+  });
+
+  it('auto time scale: below the low mark goes coarser, above the high mark finer, not past the ends', () => {
+    expect(autoZoom('day', 0.4, 0.5, 1.5)).toBe('week');
+    expect(autoZoom('week', 0.4, 0.5, 1.5)).toBe('month');
+    expect(autoZoom('month', 0.4, 0.5, 1.5)).toBeNull();
+    expect(autoZoom('month', 1.6, 0.5, 1.5)).toBe('week');
+    expect(autoZoom('day', 1.6, 0.5, 1.5)).toBeNull();
+    expect(autoZoom('week', 1, 0.5, 1.5)).toBeNull();
   });
 });
 
@@ -108,7 +156,7 @@ describe('Roadmap view', () => {
 
     const region = await screen.findByRole('region', { name: 'Roadmap' });
     expect(await within(region).findByRole('button', { name: 'Dated' })).toBeInTheDocument();
-    expect(within(region).getByRole('button', { name: 'Finished' }).closest('.rm-task')).toHaveClass('rm-task--done');
+    expect(within(region).getByRole('button', { name: 'Finished' }).closest('.rm-card')).toHaveClass('rm-card--done');
     expect(within(region).getByRole('button', { name: /Milestone “Exam week”/ })).toBeInTheDocument();
     expect(within(region).queryByRole('button', { name: 'No date' })).toBeNull();
     expect(within(region).queryByRole('button', { name: 'Archived' })).toBeNull();
@@ -130,20 +178,172 @@ describe('Roadmap view', () => {
     expect((await fake.api.app.getSettings()).categoryFilter).toEqual([]);
   });
 
-  it('clicking a task expands it in place with description and tickable subtasks; Open details opens the drawer', async () => {
-    const task = fake.board.tasks.create({ title: 'Essay', dueAt: inDays(3), description: 'Write **2000** words' });
+  it('clicking a card opens its details; several can be open; clicking again closes it; Open details opens the drawer', async () => {
+    const study = fake.board.categories.findByName('Study')!;
+    const m = fake.board.milestones.create({ title: 'Finals', date: inDays(9) });
+    const task = fake.board.tasks.create({
+      title: 'Essay',
+      dueAt: inDays(3),
+      description: 'Write **2000** words\n\nMore text',
+      categoryId: study.id,
+      milestoneId: m.id,
+      priority: 'high',
+    });
     fake.board.subtasks.add(task.id, 'Outline');
     fake.board.subtasks.add(task.id, 'Draft');
+    fake.board.tasks.create({ title: 'Other', dueAt: inDays(4) });
     render(<App api={fake.api} />);
 
+    const card = (await chip('Essay')).closest('.rm-card') as HTMLElement;
+    expect(within(card).getByText('Write 2000 words')).toBeInTheDocument(); // summary = first line
+    expect(within(card).getByText('To do')).toHaveClass('rm-pill');
     await userEvent.click(await chip('Essay'));
-    const card = (await chip('Essay')).closest('.rm-task') as HTMLElement;
+    expect(await chip('Essay')).toHaveAttribute('aria-expanded', 'true');
     expect(within(card).getByText('2000').tagName).toBe('STRONG');
+    expect(within(card).getByText('Finals')).toBeInTheDocument();
+    expect(within(card).getByText('High priority')).toBeInTheDocument();
+    expect(within(card).getByText('0 of 2 subtasks done')).toBeInTheDocument();
     await userEvent.click(await within(card).findByRole('checkbox', { name: 'Mark subtask “Outline” as done' }));
     await waitFor(() => expect(fake.board.subtasks.listForTask(task.id)[0]!.done).toBe(true));
 
+    await userEvent.click(await chip('Other'));
+    expect(await chip('Essay')).toHaveAttribute('aria-expanded', 'true');
+    expect(await chip('Other')).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(await chip('Other'));
+    expect(await chip('Other')).toHaveAttribute('aria-expanded', 'false');
+
     await userEvent.click(within(card).getByRole('button', { name: 'Open details' }));
     expect(await screen.findByRole('dialog', { name: 'Essay' })).toBeInTheDocument();
+  });
+
+  it('zoom buttons scale the timeline, saved per layout; the % resets to 100%', async () => {
+    fake.board.tasks.create({ title: 'A', dueAt: inDays(1) });
+    const { container } = render(<App api={fake.api} />);
+    await chip('A');
+    const inner = () => container.querySelector('.rm__inner') as HTMLElement;
+    await userEvent.click(screen.getByRole('button', { name: /Zoom out/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Zoom out/ }));
+    // The zoom animates toward its target.
+    await waitFor(() => expect(inner().style.zoom).toBe('0.8'));
+    expect(screen.getByRole('button', { name: 'Reset zoom to 100%' })).toHaveTextContent('80%');
+    await waitFor(async () => expect((await fake.api.app.getSettings()).roadmapScale).toEqual({ horizontal: 0.8, vertical: 1 }));
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Vertical' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset zoom to 100%' })).toHaveTextContent('100%'));
+    await userEvent.click(screen.getByRole('radio', { name: 'Horizontal' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset zoom to 100%' })).toHaveTextContent('80%'));
+
+    fireEvent.wheel(screen.getByRole('region', { name: 'Roadmap' }), { deltaY: -200, ctrlKey: true });
+    await waitFor(() => expect(Number(inner().style.zoom)).toBeGreaterThan(0.8));
+    await userEvent.click(screen.getByRole('button', { name: 'Reset zoom to 100%' }));
+    await waitFor(() => expect(inner().style.zoom).toBe('1'));
+  });
+
+  it('closed cards show the priority with the same rule as the board (High only by default)', async () => {
+    fake.board.tasks.create({ title: 'Urgent', dueAt: inDays(1), priority: 'high' });
+    fake.board.tasks.create({ title: 'Normal', dueAt: inDays(2), priority: 'med' });
+    render(<App api={fake.api} />);
+    const urgent = (await chip('Urgent')).closest('.rm-card') as HTMLElement;
+    const normal = (await chip('Normal')).closest('.rm-card') as HTMLElement;
+    expect(within(urgent).getByText('HIGH')).toHaveClass('prio');
+    expect(within(normal).queryByText('MED')).toBeNull();
+  });
+
+  it('auto time scale switches Day / Week / Month when zooming past 50%, and can be turned off', async () => {
+    await fake.api.app.setSettings({ roadmapZoom: 'week' });
+    fake.board.tasks.create({ title: 'A', dueAt: inDays(1) });
+    render(<App api={fake.api} />);
+    await chip('A');
+    const out = () => screen.getByRole('button', { name: /Zoom out/ });
+    for (let i = 0; i < 6; i++) await userEvent.click(out()); // 90 80 75 67 50 → 33: switch
+    await waitFor(async () => expect((await fake.api.app.getSettings()).roadmapZoom).toBe('month'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset zoom to 100%' })).toHaveTextContent('100%'));
+
+    // Past 200% goes finer (Month → Week).
+    for (let i = 0; i < 6; i++) await userEvent.click(screen.getByRole('button', { name: /Zoom in/ })); // 110 … 200 → past
+    await waitFor(async () => expect((await fake.api.app.getSettings()).roadmapZoom).toBe('week'));
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Auto time scale' }));
+    await waitFor(async () => expect((await fake.api.app.getSettings()).roadmapAutoScale).toBe(false));
+    for (let i = 0; i < 9; i++) await userEvent.click(screen.getByRole('button', { name: /Zoom in/ }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset zoom to 100%' })).toHaveTextContent('200%'));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Zoom in/ })).toBeDisabled());
+    expect((await fake.api.app.getSettings()).roadmapZoom).toBe('week');
+  });
+
+  it('notes: the note button adds one as a sticky note on top of the card; the latest shows, hover opens all', async () => {
+    const task = fake.board.tasks.create({ title: 'Essay', dueAt: inDays(2) });
+    render(<App api={fake.api} />);
+    // The note lives outside the card, on top of it (same wrapper).
+    const card = (await chip('Essay')).closest('.rm-cardwrap') as HTMLElement;
+    expect(card.querySelector('.rm-sticky')).toBeNull();
+
+    await userEvent.click(within(card).getByRole('button', { name: 'Add a note to “Essay”' }));
+    expect(await chip('Essay')).toHaveAttribute('aria-expanded', 'false'); // the card did not open
+    await userEvent.type(within(card).getByRole('textbox', { name: 'Add note' }), 'Ask about chapter 4{Control>}{Enter}{/Control}');
+    await waitFor(() => expect(fake.board.notes.listForTask(task.id).map((n) => n.body)).toEqual(['Ask about chapter 4']));
+
+    act(() => void fake.external((board) => board.notes.add(task.id, 'Second thought', 'claude')));
+    const peek = await within(card).findByLabelText('Latest note');
+    expect(peek.closest('.rm-card')).toBeNull();
+    await waitFor(() => expect(peek).toHaveTextContent('Second thought'));
+    expect(peek).toHaveTextContent('claude');
+    expect(within(peek).getByText('+1')).toBeInTheDocument();
+
+    await userEvent.hover(peek);
+    const stack = await within(card).findByRole('list', { name: 'Notes' });
+    expect(within(stack).getAllByRole('listitem').map((li) => li.querySelector('.sticky__body')!.textContent)).toEqual([
+      'Second thought',
+      'Ask about chapter 4',
+    ]);
+    // Edit is one plain text field (no markdown preview); Ctrl+Enter saves.
+    await userEvent.click(within(stack).getAllByRole('button', { name: 'Edit' })[1]!);
+    const field = within(stack).getByRole('textbox', { name: 'Edit' });
+    expect(within(stack).getAllByRole('textbox')).toHaveLength(1);
+    expect(within(stack).queryByText('Preview')).toBeNull();
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Ask about chapter 5{Control>}{Enter}{/Control}');
+    await waitFor(() =>
+      expect(fake.board.notes.listForTask(task.id).map((n) => n.body)).toEqual(['Ask about chapter 5', 'Second thought']),
+    );
+
+    await userEvent.click(within(stack).getAllByRole('button', { name: 'Delete' })[0]!);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Delete' }).at(-1)!);
+    await waitFor(() => expect(fake.board.notes.listForTask(task.id)).toHaveLength(1));
+  });
+
+  it('Open all / Close all opens and closes every visible card', async () => {
+    fake.board.tasks.create({ title: 'A', dueAt: inDays(1) });
+    fake.board.tasks.create({ title: 'B', dueAt: inDays(2) });
+    render(<App api={fake.api} />);
+    await chip('A');
+    await userEvent.click(screen.getByRole('button', { name: 'Open all' }));
+    expect(await chip('A')).toHaveAttribute('aria-expanded', 'true');
+    expect(await chip('B')).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Close all' }));
+    expect(await chip('A')).toHaveAttribute('aria-expanded', 'false');
+    expect(await chip('B')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('switches between horizontal and vertical, saves the choice, alternates sides and puts milestones on the line', async () => {
+    fake.board.tasks.create({ title: 'A', dueAt: inDays(1) });
+    fake.board.milestones.create({ title: 'Gate', date: inDays(2) });
+    fake.board.tasks.create({ title: 'B', dueAt: inDays(3) });
+    render(<App api={fake.api} />);
+    const region = await screen.findByRole('region', { name: 'Roadmap' });
+    expect(region).toHaveClass('rm--horizontal');
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Vertical' }));
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Roadmap' })).toHaveClass('rm--vertical'));
+    await waitFor(async () => expect((await fake.api.app.getSettings()).roadmapLayout).toBe('vertical'));
+
+    const rows = [...document.querySelectorAll('.rm-row[data-key]')];
+    expect(rows.map((r) => r.className.match(/rm-row--(a|b)/)![1])).toEqual(['a', 'b', 'a']);
+    const gate = screen.getByRole('button', { name: /Milestone “Gate”/ }).closest('.rm-row')!;
+    expect(gate).toHaveClass('rm-row--milestone');
+    expect(gate.querySelector('.rm-node--milestone')).not.toBeNull();
+    // The sticky date follows the zoom (week by default).
+    expect(document.querySelector('.rm__sticky')!.textContent).toMatch(/^Week of /);
   });
 
   it('Ctrl/Shift+click select items; bulk actions change priority, link a milestone, mark done and archive with Undo', async () => {
@@ -216,7 +416,11 @@ describe('Roadmap view', () => {
     expect(within(dialog).getByRole('combobox', { name: 'Category' })).toHaveValue(study.id);
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Read paper');
     await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Priority' }), 'high');
-    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Milestone' }), m.id);
+    // Every milestone is listed as a choice; no dropdown to open.
+    const picker = within(dialog).getByRole('radiogroup', { name: 'Milestone' });
+    expect(within(picker).getByRole('radio', { name: 'None' })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(within(picker).getByRole('radio', { name: 'Finals' }));
+    expect(within(picker).getByRole('radio', { name: 'Finals' })).toHaveAttribute('aria-checked', 'true');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add task' }));
 
     await waitFor(() => expect(fake.board.tasks.list()).toHaveLength(1));
@@ -230,21 +434,44 @@ describe('Roadmap view', () => {
     expect(await chip('Read paper')).toBeInTheDocument();
   });
 
-  it('double-clicking an empty day opens New task with that day; double-clicking an item does not', async () => {
-    fake.board.tasks.create({ title: 'Existing', dueAt: inDays(1) });
+  it('double-clicking the line opens New task with the date of the tick or item just before the spot', async () => {
+    fake.board.tasks.create({ title: 'Existing', dueAt: inDays(5) });
     const { container } = render(<App api={fake.api} />);
     await userEvent.dblClick(await chip('Existing'));
     expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull();
 
-    const canvas = container.querySelector('.roadmap__canvas') as HTMLElement;
-    fireEvent.doubleClick(canvas, { clientX: 0 });
+    // jsdom has no layout: give every row a position along the line (10px apart, in DOM order).
+    const rows = [...container.querySelectorAll<HTMLElement>('.rm-row[data-date]')];
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 10, left: i * 10, bottom: i * 10 + 10, right: i * 10 + 10, width: 10, height: 10, x: i * 10, y: i * 10, toJSON: () => ({}) });
+    });
+    const at = rows.findIndex((r) => r.dataset.key?.startsWith('t:')) * 10 + 5;
+    fireEvent.doubleClick(container.querySelector('.rm__line') as HTMLElement, { clientX: at, clientY: at });
     const dialog = await screen.findByRole('dialog', { name: 'New task' });
     const day = (within(dialog).getByLabelText('Due date') as HTMLInputElement).value;
-    expect(day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(day < dateInputFromIso(new Date().toISOString())).toBe(true); // the first visible day is in the past
+    expect(day).toBe(dateInputFromIso(inDays(5)));
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Planned');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add task' }));
     await waitFor(() => expect(fake.board.tasks.list().find((x) => x.title === 'Planned')?.dueAt).toBe(dueFromDateInput(day)));
+  });
+
+  it('the line always shows, from today to 1 year ahead, even with no tasks', async () => {
+    await fake.api.app.setSettings({ roadmapZoom: 'month' });
+    const { container } = render(<App api={fake.api} />);
+    expect(await screen.findByRole('region', { name: 'Roadmap' })).toBeInTheDocument();
+    expect(screen.getByText('Tasks with a due date and milestones show up here.')).toBeInTheDocument();
+    const ticks = container.querySelectorAll('.rm-row--tick');
+    expect(ticks).toHaveLength(13); // this month + 12
+    expect(ticks[0]).toHaveClass('is-today');
+  });
+
+  it('double-clicking before every item uses today', async () => {
+    fake.board.tasks.create({ title: 'Existing', dueAt: inDays(5) });
+    const { container } = render(<App api={fake.api} />);
+    await chip('Existing');
+    fireEvent.doubleClick(container.querySelector('.rm__line') as HTMLElement, { clientX: -10, clientY: -10 });
+    const dialog = await screen.findByRole('dialog', { name: 'New task' });
+    expect((within(dialog).getByLabelText('Due date') as HTMLInputElement).value).toBe(dateInputFromIso(new Date().toISOString()));
   });
 
   it('reacts live when Claude adds a dated task', async () => {

@@ -41,7 +41,7 @@ function Shell({ api, views }: { api: TaskBoardApi; views: readonly ViewDefiniti
   const showToast = useToast();
   const { settings, loaded, update } = useSettings();
   const { status, error, actions, categories } = useTaskData();
-  const { filters, setSearch, openTaskId, openTask, setCategories, requestQuickAdd } = useViewState();
+  const { filters, setSearch, openTaskId, openTask, closeTask, setCategories, requestQuickAdd } = useViewState();
   const view = findView(settings.lastView, views);
   const View = view.component;
   const searchRef = useRef<HTMLInputElement>(null);
@@ -62,6 +62,14 @@ function Shell({ api, views }: { api: TaskBoardApi; views: readonly ViewDefiniti
   }, []);
 
   const select = (id: string) => void update({ lastView: id });
+
+  // Switching views closes the task drawer (it belongs to the view it was opened from).
+  const shownView = useRef(view.id);
+  useEffect(() => {
+    if (shownView.current === view.id) return;
+    shownView.current = view.id;
+    closeTask();
+  }, [view.id, closeTask]);
 
   // The category filter is saved, so it survives the window being re-created (low-RAM tray mode).
   // Layout effect: applied before the first paint of the view, so the board never flashes unfiltered.

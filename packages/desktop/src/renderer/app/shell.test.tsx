@@ -97,6 +97,17 @@ describe('main → renderer events', () => {
     expect(await screen.findByRole('dialog', { name: 'From a notification' })).toBeInTheDocument();
   });
 
+  it('switching views closes the task drawer', async () => {
+    const task = fake.board.tasks.create({ title: 'Open me' });
+    render(<App api={fake.api} />);
+    await screen.findByRole('article', { name: 'Open me' });
+    act(() => fake.emitOpenTask(task.id));
+    expect(await screen.findByRole('dialog', { name: 'Open me' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Roadmap' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Open me' })).toBeNull());
+    expect(document.querySelector('.app--drawer')).toBeNull();
+  });
+
   it('onNewTask switches to the board and focuses quick-add', async () => {
     await fake.api.app.setSettings({ lastView: 'archive' });
     render(<App api={fake.api} />);

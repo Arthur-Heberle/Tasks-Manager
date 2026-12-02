@@ -1085,99 +1085,382 @@ button {
 
 .roadmap-tools {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px;
   margin-left: auto;
 }
 
-.roadmap {
+/* The Roadmap timeline: cards beside one line (vertical or horizontal), after Roadmap.html. */
+
+.rm {
+  --rm-font: 'Inter', var(--font);
+  --rm-display: 'Space Grotesk', var(--font-display);
+  --rm-line: #d5d7dd;
+  --rm-accent: #2f5bea;
+  --rm-done: #1f8a5b;
+  --rm-done-bg: #e3f4ec;
+  --rm-done-fg: #17704a;
+  --rm-doing-bg: #e6ecfd;
+  --rm-doing-fg: #2448c4;
+  --rm-todo-bg: #ecedf0;
+  --rm-todo-fg: #4b5160;
+  --rm-todo-ring: #b4b8c2;
+  --rm-card-shadow: 0 1px 2px rgba(20, 22, 28, 0.04), 0 6px 20px rgba(20, 22, 28, 0.04);
   position: relative;
   flex: 1;
   min-height: 0;
   margin: 8px 20px 0;
   overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--lane);
+  container: roadmap / inline-size;
+  font-family: var(--rm-font);
+  color: var(--ink);
 }
 
-.roadmap__canvas {
-  position: relative;
+@media (prefers-color-scheme: dark) {
+  .rm {
+    --rm-line: #3b3f45;
+    --rm-accent: #7aa7e8;
+    --rm-done: #5cc495;
+    --rm-done-bg: rgba(92, 196, 149, 0.16);
+    --rm-done-fg: #8fdcb7;
+    --rm-doing-bg: rgba(122, 167, 232, 0.18);
+    --rm-doing-fg: #a9c6f0;
+    --rm-todo-bg: rgba(255, 255, 255, 0.07);
+    --rm-todo-fg: #c3c6c9;
+    --rm-todo-ring: #6c7078;
+    --rm-card-shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.25);
+  }
 }
 
-.roadmap__axis {
+.rm__sticky {
   position: sticky;
-  top: 0;
-  z-index: 3;
-  background: var(--lane);
-  border-bottom: 1px solid var(--line);
+  z-index: 4;
+  width: max-content;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  font: 600 14px/1.3 var(--rm-display);
 }
 
-.roadmap__tick {
+.rm__sticky:empty {
+  visibility: hidden;
+}
+
+.rm__line {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  display: flex;
+}
+
+/* The line itself. */
+.rm__line::before {
+  content: '';
   position: absolute;
-  top: 0;
-  padding: 7px 0 0 6px;
-  font-size: 11.5px;
-  color: var(--faint);
-  white-space: nowrap;
+  background: var(--rm-line);
 }
 
-.roadmap__tick.is-major {
-  color: var(--ink-2);
-  font-weight: 600;
+.rm-row {
+  display: grid;
 }
 
-.roadmap__grid {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-left: 1px solid var(--line);
-  opacity: 0.6;
-  pointer-events: none;
+.rm-row.is-dragging {
+  z-index: 5;
 }
 
-.roadmap__grid.is-major {
-  border-left-color: var(--line-strong);
-  opacity: 1;
-}
-
-.roadmap__today {
-  position: absolute;
-  top: 0;
-  bottom: 0;
+/* Nodes on the line. */
+.rm-node {
+  position: relative;
   z-index: 1;
-  border-left: 2px solid var(--focus);
-  pointer-events: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 3px solid;
+  box-shadow: 0 0 0 5px var(--board);
+  background: var(--surface);
 }
 
-.roadmap__hint {
-  margin: 6px 20px 10px;
-  font-size: 12px;
+.rm-node--done {
+  background: var(--rm-done);
+  border-color: var(--rm-done);
 }
 
-.roadmap__mline {
-  position: absolute;
-  bottom: 0;
-  border-left: 1px dashed;
-  opacity: 0.55;
-  pointer-events: none;
+.rm-node--doing {
+  border-color: var(--rm-accent);
 }
 
-.rm-milestone {
-  position: absolute;
-  z-index: 2;
+.rm-node--todo {
+  border-color: var(--rm-todo-ring);
+}
+
+.rm-node--milestone {
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 3px;
+  transform: rotate(45deg);
+}
+
+/* Date beside the line. */
+.rm-when {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rm-when__date {
+  font: 600 16px/1.3 var(--rm-display);
+  color: var(--ink);
+}
+
+.rm-when__date.is-overdue {
+  color: var(--overdue);
+}
+
+.rm-when__rel {
+  font: 500 13px/1.4 var(--rm-font);
+  color: var(--muted);
+}
+
+/* Task card. */
+.rm-cardwrap {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rm-card {
+  position: relative;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--rm-card-shadow);
+}
+
+.rm-row.is-dragging .rm-card,
+.rm-row.is-dragging .rm-milestone {
+  box-shadow: var(--shadow-lift);
+  cursor: grabbing;
+}
+
+.rm-card.is-selected,
+.rm-milestone.is-selected {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.rm-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.rm-card__head:hover {
+  background: var(--hover);
+}
+
+.rm-card__head:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.rm-card__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rm-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.rm-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font: 600 12px/1 var(--rm-font);
+}
+
+.rm-pill--done {
+  background: var(--rm-done-bg);
+  color: var(--rm-done-fg);
+}
+
+.rm-pill--doing {
+  background: var(--rm-doing-bg);
+  color: var(--rm-doing-fg);
+}
+
+.rm-pill--todo {
+  background: var(--rm-todo-bg);
+  color: var(--rm-todo-fg);
+}
+
+.rm-card__cat {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  max-width: 150px;
-  height: 22px;
-  padding: 0 8px 0 2px;
-  border: 1px solid transparent;
-  border-radius: 11px;
-  background: none;
+  font: 500 13px/1 var(--rm-font);
+  color: var(--muted);
+}
+
+.rm-card__cat::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cat);
+}
+
+.rm-card__subs {
+  margin-left: auto;
+  font: 500 12px/1 var(--rm-font);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rm-card__title {
+  font: 600 19px/1.25 var(--rm-display);
   color: var(--ink);
-  font-size: 12.5px;
-  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.rm-card--done .rm-card__title {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.rm-card__summary {
+  font: 400 14px/1.5 var(--rm-font);
+  color: var(--ink-2);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.rm-card__chev {
+  flex: none;
+  margin-top: 4px;
+  color: var(--muted);
+  transform: rotate(90deg);
+  transition: transform 0.2s var(--ease);
+}
+
+.rm-card__chev.is-open {
+  transform: rotate(-90deg);
+}
+
+.rm-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px 20px 20px;
+  border-top: 1px solid var(--line);
+  cursor: default;
+}
+
+.rm-card__desc {
+  margin: 0;
+  font: 400 14px/1.6 var(--rm-font);
+}
+
+.rm-card__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.rm-card__grid dt {
+  font: 500 12px/1 var(--rm-font);
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.rm-card__grid dd {
+  margin: 0;
+  font: 500 14px/1.4 var(--rm-font);
+  overflow-wrap: anywhere;
+}
+
+.rm-card__grid dd.is-overdue {
+  color: var(--overdue);
+}
+
+.rm-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rm-progress__label {
+  display: flex;
+  justify-content: space-between;
+  font: 500 12px/1 var(--rm-font);
+  color: var(--muted);
+}
+
+.rm-progress__track {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--rm-todo-bg);
+  overflow: hidden;
+}
+
+.rm-progress__bar {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--rm-accent);
+}
+
+.rm-card__section h4 {
+  margin: 0 0 6px;
+  font: 600 12px/1 var(--rm-font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.rm-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rm-tag {
+  margin: 0;
+}
+
+/* Milestone marker label. */
+.rm-milestone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px dashed var(--cat);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
   cursor: grab;
   touch-action: none;
 }
@@ -1186,140 +1469,531 @@ button {
   background: var(--hover);
 }
 
-.rm-milestone__diamond {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  margin-left: 2px;
-  transform: rotate(45deg);
-  border-radius: 2px;
+.rm-milestone__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 11px/1 var(--rm-font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cat);
 }
 
 .rm-milestone__title {
-  overflow: hidden;
+  font: 600 16px/1.25 var(--rm-display);
+  overflow-wrap: anywhere;
+}
+
+.rm-milestone__count {
+  font: 500 12px/1 var(--rm-font);
+  color: var(--muted);
+}
+
+/* Calendar ticks: one per day / week / month. Compact when the slot has no items. */
+.rm-row--tick {
+  position: relative;
+}
+
+.rm-tick {
+  position: relative;
+  z-index: 1;
+  background: var(--rm-line);
+}
+
+.rm-tick__label {
+  font: 500 11.5px/1.2 var(--rm-font);
+  color: var(--faint);
   white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
-.rm-task {
-  position: absolute;
-  z-index: 2;
-  width: 190px;
-  border-radius: var(--r-ctl);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--cat);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
+.rm-row--tick.is-major .rm-tick__label {
+  color: var(--ink-2);
+  font-weight: 600;
 }
 
-.rm-task__head {
-  display: flex;
+.rm-row--tick.is-major .rm-tick {
+  background: var(--muted);
+}
+
+.rm-row--tick.is-today .rm-tick {
+  background: var(--rm-accent);
+}
+
+.rm-row--tick.is-today .rm-tick__label {
+  color: var(--rm-accent);
+  font-weight: 700;
+}
+
+.rm--vertical .rm-row.rm-row--tick {
+  grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr);
   align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 8px 0 4px;
-  cursor: grab;
-  touch-action: none;
-  border-radius: var(--r-ctl);
+  height: 24px;
 }
 
-.rm-task__head:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
+.rm--vertical .rm-tick {
+  grid-column: 2;
+  justify-self: center;
+  width: 14px;
+  height: 2px;
 }
 
-.rm-task__dot {
-  display: none;
+.rm--vertical .rm-row--tick.is-major .rm-tick,
+.rm--vertical .rm-row--tick.is-today .rm-tick {
+  width: 22px;
+  height: 3px;
 }
 
-.rm-task__title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.rm--vertical .rm-tick__label {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.rm--horizontal .rm-row.rm-row--tick {
+  grid-template-rows: 1fr 56px 1fr;
+  grid-template-columns: 20px;
+}
+
+/* Empty dates are narrow in horizontal, so only major ticks and today keep a label. */
+.rm--horizontal .rm-row--tick:not(.is-major):not(.is-today) .rm-tick__label {
+  visibility: hidden;
+}
+
+.rm--horizontal .rm-tick {
+  grid-row: 2;
+  align-self: center;
+  justify-self: center;
+  width: 2px;
+  height: 14px;
+}
+
+.rm--horizontal .rm-row--tick.is-major .rm-tick,
+.rm--horizontal .rm-row--tick.is-today .rm-tick {
+  width: 3px;
+  height: 22px;
+}
+
+.rm--horizontal .rm-tick__label {
+  grid-row: 3;
+  align-self: start;
+  justify-self: center;
+  margin-top: -14px;
+}
+
+.rm-empty {
+  margin: 8px 20px 0;
   font-size: 13px;
 }
 
-.rm-task__subs {
-  flex: none;
-  font-size: 11px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
+/* ---- vertical: the line runs down the middle, cards alternate left / right ---- */
+
+.rm--vertical .rm__inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 8px 24px;
 }
 
-.rm-task__ms {
-  flex: none;
-  display: inline-flex;
-  color: var(--muted);
+.rm--vertical .rm__sticky {
+  top: 8px;
+  margin: 8px auto 16px;
 }
 
-.rm-task--done {
-  opacity: 0.55;
+.rm--vertical .rm__line {
+  flex-direction: column;
+  padding: 8px 0 40px;
 }
 
-.rm-task--done .rm-task__title {
-  text-decoration: line-through;
+.rm--vertical .rm-row--task,
+.rm--vertical .rm-row--milestone {
+  padding: 12px 0;
 }
 
-.rm-task--open {
-  z-index: 4;
-  width: 340px;
-  opacity: 1;
-  box-shadow: var(--shadow-lift);
+.rm--vertical .rm__line::before {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
 }
 
-.rm-task.is-selected,
-.rm-milestone.is-selected {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
+.rm--vertical .rm-row {
+  grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr);
+  align-items: start;
 }
 
-.rm-task.is-dragging,
-.rm-milestone.is-dragging {
-  z-index: 5;
-  cursor: grabbing;
-  box-shadow: var(--shadow-lift);
+.rm--vertical .rm-row > * {
+  grid-row: 1;
 }
 
-.rm-task__body {
-  max-height: 400px;
-  overflow-y: auto;
-  padding: 4px 12px 10px;
-  border-top: 1px solid var(--line);
-  cursor: default;
+.rm--vertical .rm-node {
+  grid-column: 2;
+  justify-self: center;
+  margin-top: 24px;
 }
 
-.rm-task__meta {
+.rm--vertical .rm-row--milestone .rm-node {
+  margin-top: 22px;
+}
+
+.rm--vertical .rm-when {
+  padding: 18px 6px 0;
+}
+
+.rm--vertical .rm-row--a .rm-cardwrap,
+.rm--vertical .rm-row--a .rm-milestone {
+  grid-column: 1;
+}
+
+.rm--vertical .rm-row--a .rm-milestone {
+  justify-self: end;
+}
+
+.rm--vertical .rm-row--a .rm-when {
+  grid-column: 3;
+  text-align: left;
+}
+
+.rm--vertical .rm-row--b .rm-cardwrap,
+.rm--vertical .rm-row--b .rm-milestone {
+  grid-column: 3;
+}
+
+.rm--vertical .rm-row--b .rm-milestone {
+  justify-self: start;
+}
+
+.rm--vertical .rm-row--b .rm-when {
+  grid-column: 1;
+  text-align: right;
+}
+
+/* Small window: the line moves to the left and every card goes on the right. */
+@container roadmap (max-width: 720px) {
+  .rm--vertical .rm__line::before {
+    left: 15px;
+  }
+
+  .rm--vertical .rm-row {
+    grid-template-columns: 32px minmax(0, 1fr);
+    row-gap: 8px;
+  }
+
+  .rm--vertical .rm-node,
+  .rm--vertical .rm-row--a .rm-node,
+  .rm--vertical .rm-row--b .rm-node {
+    grid-column: 1;
+    margin-top: 14px;
+  }
+
+  .rm--vertical .rm-row--a .rm-cardwrap,
+  .rm--vertical .rm-row--b .rm-cardwrap,
+  .rm--vertical .rm-row--a .rm-milestone,
+  .rm--vertical .rm-row--b .rm-milestone,
+  .rm--vertical .rm-row--a .rm-when,
+  .rm--vertical .rm-row--b .rm-when {
+    grid-column: 2;
+    justify-self: stretch;
+    text-align: left;
+  }
+
+  .rm--vertical .rm-row .rm-cardwrap,
+  .rm--vertical .rm-row .rm-milestone {
+    grid-row: 2;
+  }
+
+  .rm--vertical .rm-when {
+    padding: 12px 0 0;
+  }
+
+  .rm--vertical .rm-row.rm-row--tick {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+
+  .rm--vertical .rm-tick {
+    grid-column: 1;
+  }
+
+  .rm--vertical .rm-tick__label {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .rm--vertical .rm__sticky {
+    margin-left: 0;
+  }
+
+  .rm-card__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- horizontal: the line runs across the middle, cards alternate above / below ---- */
+
+.rm--horizontal .rm__inner {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-  padding: 6px 0;
+  flex-direction: column;
+  width: max-content;
+  min-width: 100%;
+  min-height: 100%;
 }
 
-.rm-task__meta .prio {
+.rm--horizontal .rm__sticky {
+  top: 8px;
+  left: 8px;
+  margin: 8px 0 4px 8px;
+}
+
+.rm--horizontal .rm__line {
+  flex: 1;
+  flex-direction: row;
+  padding: 16px 40px 16px 24px;
+}
+
+.rm--horizontal .rm-row--task,
+.rm--horizontal .rm-row--milestone {
+  padding: 0 12px;
+}
+
+.rm--horizontal .rm__line::before {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+}
+
+.rm--horizontal .rm-row {
+  grid-template-rows: 1fr 56px 1fr;
+  grid-template-columns: 300px;
+}
+
+.rm--horizontal .rm-row > * {
+  grid-column: 1;
+}
+
+.rm--horizontal .rm-node {
+  grid-row: 2;
+  align-self: center;
+  justify-self: center;
+}
+
+.rm--horizontal .rm-when {
+  align-items: center;
+  text-align: center;
+  padding: 8px 6px;
+}
+
+.rm--horizontal .rm-row--a .rm-cardwrap,
+.rm--horizontal .rm-row--a .rm-milestone {
+  grid-row: 1;
+  align-self: end;
+}
+
+.rm--horizontal .rm-row--a .rm-when {
+  grid-row: 3;
+  align-self: start;
+}
+
+.rm--horizontal .rm-row--b .rm-cardwrap,
+.rm--horizontal .rm-row--b .rm-milestone {
+  grid-row: 3;
+  align-self: start;
+}
+
+.rm--horizontal .rm-row--b .rm-when {
+  grid-row: 1;
+  align-self: end;
+}
+
+.rm--horizontal .rm-row--milestone {
+  grid-template-columns: 220px;
+}
+
+.rm--horizontal .rm-milestone {
+  justify-self: center;
+}
+
+.rm-auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-2);
+  cursor: pointer;
+  user-select: none;
+}
+
+.rm-card__meta .prio {
   margin: 0;
 }
 
-.rm-task__section h4 {
-  margin: 8px 0 4px;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
+.rm-scale .rm-scale__value {
+  min-width: 52px;
+  font-variant-numeric: tabular-nums;
 }
 
-.rm-task__desc {
-  font-size: 13px;
+/* ---- sticky notes pinned on top of a Roadmap card ---- */
+
+.rm {
+  --sticky-bg: #fff1a6;
+  --sticky-fold: #e9d571;
+  --sticky-ink: #3b3420;
+  --sticky-muted: #7a6c3c;
+  --sticky-shadow: 0 1px 1px rgba(60, 50, 10, 0.12), 0 6px 14px rgba(60, 50, 10, 0.14);
 }
 
-.rm-task__foot {
+@media (prefers-color-scheme: dark) {
+  .rm {
+    --sticky-bg: #57502b;
+    --sticky-fold: #6d643a;
+    --sticky-ink: #f6edc6;
+    --sticky-muted: #cdbf8c;
+    --sticky-shadow: 0 1px 1px rgba(0, 0, 0, 0.3), 0 6px 14px rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* Pinned above the card (outside it), just overlapping its top edge. */
+.rm-sticky {
+  position: relative;
+  z-index: 3;
+  width: min(250px, 82%);
+  margin: 0 0 -10px 22px;
+}
+
+.rm-sticky.is-open {
+  z-index: 40;
+}
+
+.sticky {
+  position: relative;
+  padding: 10px 14px 8px;
+  border-radius: 2px 2px 2px 12px;
+  background: linear-gradient(225deg, transparent 0 10px, var(--sticky-fold) 10px 14px, var(--sticky-bg) 14px);
+  color: var(--sticky-ink);
+  box-shadow: var(--sticky-shadow);
+  font: 400 13px/1.45 var(--rm-font);
+  list-style: none;
+}
+
+.sticky--peek {
+  transform: rotate(-1.6deg);
+  cursor: default;
+}
+
+.sticky--peek .sticky__body {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.sticky__body > :first-child {
+  margin-top: 0;
+}
+
+.sticky__body > :last-child {
+  margin-bottom: 0;
+}
+
+.sticky__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+  font: 500 11px/1.2 var(--rm-font);
+  color: var(--sticky-muted);
+}
+
+.sticky--peek .sticky__foot {
+  display: block;
+}
+
+.sticky__more {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--sticky-ink);
+  color: var(--sticky-bg);
+  font: 700 11px/1.3 var(--rm-font);
+}
+
+.sticky__tools {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.sticky__tools .icon-btn {
+  color: var(--sticky-muted);
+}
+
+.sticky__tools .icon-btn:hover {
+  color: var(--sticky-ink);
+  background: rgba(0, 0, 0, 0.07);
+}
+
+/* Hovering opens every note, newest on top, over the card. */
+.rm-sticky__stack {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 290px;
+  max-height: 360px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px 6px 10px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rm-sticky__stack .sticky:nth-child(odd) {
+  transform: rotate(-0.8deg);
+}
+
+.rm-sticky__stack .sticky:nth-child(even) {
+  transform: rotate(0.7deg);
+}
+
+.sticky--new {
+  transform: rotate(-1deg);
+}
+
+.sticky__field textarea {
+  width: 100%;
+  resize: vertical;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--sticky-ink);
+  font: 400 13px/1.45 var(--rm-font);
+}
+
+.sticky__field textarea::placeholder {
+  color: var(--sticky-muted);
+}
+
+.sticky__actions {
   display: flex;
   justify-content: flex-end;
   gap: 6px;
-  margin-top: 10px;
+}
+
+.rm-card__note.is-empty {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.rm-card:hover .rm-card__note.is-empty,
+.rm-card__note.is-empty:focus-visible {
+  opacity: 1;
+}
+
+.roadmap__hint {
+  margin: 6px 20px 10px;
+  font-size: 12px;
 }
 
 .bulkbar {
@@ -1344,6 +2018,55 @@ button {
   height: 28px;
   font-size: 13px;
   padding: 0 6px;
+}
+
+.ms-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 148px;
+  overflow-y: auto;
+}
+
+.ms-picker__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.ms-picker__item:hover {
+  background: var(--hover);
+}
+
+.ms-picker__item.is-on {
+  border-color: var(--cat, var(--focus));
+  background: color-mix(in srgb, var(--cat, var(--focus)) 14%, var(--surface));
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--cat, var(--focus));
+}
+
+.ms-picker__diamond {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  background: var(--cat);
+}
+
+.ms-picker__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .milestone-form {

@@ -108,7 +108,32 @@ export const t = {
     expand: (title: string) => `Show details of “${title}”`,
     milestoneLabel: (title: string, day: string) => `Milestone “${title}”, ${day}`,
     linkedTo: (title: string) => `Milestone: ${title}`,
-    hint: 'Double-click a day to add a task · Drag to change dates · Ctrl+click to select · Shift+click to select a range',
+    hint: 'Click a card to open it · Drag along the line to change dates · Double-click the line to add a task on that spot’s date · Ctrl+click to select · Shift+click to select a range · Ctrl + wheel to zoom',
+    layout: 'Layout',
+    layoutName: { horizontal: 'Horizontal', vertical: 'Vertical' },
+    openAll: 'Open all',
+    addNote: (title: string) => `Add a note to “${title}”`,
+    latestNote: 'Latest note',
+    scale: 'Zoom',
+    zoomIn: 'Zoom in (Ctrl + wheel)',
+    zoomOut: 'Zoom out (Ctrl + wheel)',
+    resetZoom: 'Reset zoom to 100%',
+    autoScale: 'Auto time scale',
+    autoScaleHint: 'Zooming out below 50% or in past 200% switches Day / Week / Month',
+    closeAll: 'Close all',
+    weekOf: (day: string) => `Week of ${day}`,
+    relative: (days: number) =>
+      days === 0
+        ? 'Today'
+        : days === 1
+          ? 'Tomorrow'
+          : days === -1
+            ? '1 day late'
+            : days > 0
+              ? `In ${days} days`
+              : `${-days} days late`,
+    progress: 'Progress',
+    priorityTag: (name: string) => `${name} priority`,
     selected: (n: number) => `${n} selected`,
     markDone: 'Mark done',
     setPriority: 'Priority…',

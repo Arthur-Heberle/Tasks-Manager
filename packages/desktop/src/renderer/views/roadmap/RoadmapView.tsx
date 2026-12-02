@@ -8,33 +8,62 @@ import {
   type DragMoveEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { ROADMAP_ZOOMS, type Category, type Milestone, type RoadmapZoom, type Task } from '../../../shared/api.js';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
+import {
+  ROADMAP_AUTO_IN,
+  ROADMAP_AUTO_OUT,
+  ROADMAP_LAYOUTS,
+  ROADMAP_SCALE_MAX,
+  ROADMAP_SCALE_MIN,
+  ROADMAP_ZOOMS,
+  type Category,
+  type Milestone,
+  type RoadmapLayout,
+  type RoadmapZoom,
+  type Task,
+} from '../../../shared/api.js';
 import { useSettings } from '../../app/settings.js';
 import { t } from '../../app/strings.js';
 import { useToast } from '../../app/toast.js';
 import { Checkbox } from '../shared/Checkbox.js';
-import { formatDay, isOverdue } from '../shared/dates.js';
+import { dateInputFromIso, isOverdue } from '../shared/dates.js';
 import { useConfirm } from '../shared/Dialog.js';
 import { FilterChips } from '../shared/FilterChips.js';
 import { filterTasks, quickAddCategoryId } from '../shared/filters.js';
-import { dateInputFromIso } from '../shared/dates.js';
 import { Icon } from '../shared/Icon.js';
 import { MarkdownView } from '../shared/Markdown.js';
 import { SubtasksPanel } from '../shared/SubtasksPanel.js';
 import { useTaskData } from '../useTaskData.js';
 import { useViewState } from '../viewState.js';
 import { MilestoneDialog } from './MilestoneDialog.js';
+import { StickyNotes } from './StickyNotes.js';
 import { TaskDialog } from './TaskDialog.js';
 import { EMPTY_SELECTION, clickSelection, pruneSelection, type Selection } from './selection.js';
-import { PX_PER_DAY, addDays, daysFromDelta, packRows, ticks, totalWidth, visibleRange, xOf } from './timeline.js';
-
-const TASK_WIDTH = 190;
-const TASK_ROW = 38;
-const MILESTONE_WIDTH = 150;
-const MILESTONE_ROW = 30;
-const AXIS_HEIGHT = 30;
-const EXPANDED_HEIGHT = 440;
+import {
+  anchoredScroll,
+  autoZoom,
+  buildSlots,
+  clampScale,
+  isMajorTick,
+  lineRange,
+  relativeDays,
+  slotIndex,
+  stepDays,
+  tickLabel,
+  stepScale,
+  stickyLabel,
+  wheelScale,
+} from './timeline.js';
 
 /** Item keys: tasks and milestones share one selection, so their ids get a prefix. */
 const taskKey = (id: string) => `t:${id}`;
@@ -42,20 +71,55 @@ const milestoneKey = (id: string) => `m:${id}`;
 
 type Item =
   | { key: string; kind: 'task'; date: Date; title: string; task: Task }
-  | { key: string; kind: 'milestone'; date: Date; title: string; milestone: Milestone };
+  | {
+      key: string;
+      kind: 'milestone';
+      date: Date;
+      title: string;
+      milestone: Milestone;
+    };
+
+const LOCALE = 'en';
+
+const groupLabel = (date: Date, zoom: RoadmapZoom) => stickyLabel(date, zoom, t.roadmap.weekOf, LOCALE);
+
+/** "Thu, Dec 3" (with the year when it is not this year). */
+function fullDate(date: Date): string {
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleDateString(LOCALE, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  });
+}
+
+/** First non-empty line of a markdown description, without the markdown marks. */
+function summaryOf(description: string | null): string {
+  const line = (description ?? '').split('\n').find((l) => l.trim() !== '') ?? '';
+  return line
+    .replace(/^\s*(#+|[-*+]|\d+\.|>)\s*/, '')
+    .replace(/[*_`~]/g, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .trim();
+}
 
 /**
- * The Roadmap: dated tasks and milestones on one horizontal time axis. Drag an item to change its date
- * (snaps to days); dragging a selected item moves the whole selection. Ctrl+click toggles, Shift+click
- * selects a range in date order. Click a task to expand it in place. Its own category filter is saved.
+ * The Roadmap: dated tasks and milestones in date order along one line, vertical or horizontal (saved).
+ * Task cards alternate sides of the line with their date on the other side; milestones are ◆ markers on
+ * the line. Click a card to open it (several can be open). Drag along the line to change dates in zoom
+ * units (day / week / month). Ctrl+click toggles a selection, Shift+click selects a range. Its own
+ * category filter is saved.
  */
 export function RoadmapView() {
-  const { tasks, milestones, categories, categoryById, subtaskCounts, version, actions } = useTaskData();
-  const { filters: shared, openTaskId } = useViewState();
+  const { tasks, milestones, categories, categoryById, subtaskCounts, noteCounts, version, actions } = useTaskData();
+  const { filters: shared, openTaskId, openTask } = useViewState();
   const { settings, update } = useSettings();
   const showToast = useToast();
   const confirm = useConfirm();
   const zoom = settings.roadmapZoom;
+  const layout = settings.roadmapLayout;
+  const vertical = layout === 'vertical';
 
   // ---- independent, saved category filter ----
   const [categoryIds, setCategoryIds] = useState<ReadonlySet<string>>(() => {
@@ -75,11 +139,16 @@ export function RoadmapView() {
   // A deleted category disappears from the filter.
   useEffect(() => {
     const known = new Set(categories.map((c) => c.id));
-    if ([...categoryIds].some((id) => !known.has(id))) saveFilter(new Set([...categoryIds].filter((id) => known.has(id))));
+    if ([...categoryIds].some((id) => !known.has(id)))
+      saveFilter(new Set([...categoryIds].filter((id) => known.has(id))));
   }, [categories]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- optimistic date shift (until the refreshed data arrives) ----
-  const [pending, setPending] = useState<{ keys: ReadonlySet<string>; days: number; version: number } | null>(null);
+  const [pending, setPending] = useState<{
+    keys: ReadonlySet<string>;
+    days: number;
+    version: number;
+  } | null>(null);
   useEffect(() => {
     if (pending && version > pending.version) setPending(null);
   }, [version, pending]);
@@ -96,13 +165,30 @@ export function RoadmapView() {
   const items = useMemo<Item[]>(() => {
     const q = shared.search.trim().toLocaleLowerCase();
     const list: Item[] = [];
-    for (const task of filterTasks(tasks, { categoryIds, search: shared.search })) {
-      if (task.dueAt) list.push({ key: taskKey(task.id), kind: 'task', date: shifted(taskKey(task.id), task.dueAt), title: task.title, task });
+    for (const task of filterTasks(tasks, {
+      categoryIds,
+      search: shared.search,
+    })) {
+      if (task.dueAt)
+        list.push({
+          key: taskKey(task.id),
+          kind: 'task',
+          date: shifted(taskKey(task.id), task.dueAt),
+          title: task.title,
+          task,
+        });
     }
     for (const m of milestones) {
       if (categoryIds.size && !categoryIds.has(m.categoryId)) continue;
-      if (q && !m.title.toLocaleLowerCase().includes(q) && !(m.description ?? '').toLocaleLowerCase().includes(q)) continue;
-      list.push({ key: milestoneKey(m.id), kind: 'milestone', date: shifted(milestoneKey(m.id), m.date), title: m.title, milestone: m });
+      if (q && !m.title.toLocaleLowerCase().includes(q) && !(m.description ?? '').toLocaleLowerCase().includes(q))
+        continue;
+      list.push({
+        key: milestoneKey(m.id),
+        kind: 'milestone',
+        date: shifted(milestoneKey(m.id), m.date),
+        title: m.title,
+        milestone: m,
+      });
     }
     return list.sort(
       (a, b) =>
@@ -112,27 +198,42 @@ export function RoadmapView() {
     );
   }, [tasks, milestones, categoryIds, shared.search, shifted]);
   const order = useMemo(() => items.map((i) => i.key), [items]);
+  const taskKeys = useMemo(() => items.filter((i) => i.kind === 'task').map((i) => i.key), [items]);
 
-  // ---- selection & expanded task ----
+  // ---- selection & open cards ----
   const [selection, setSelection] = useState<Selection>(EMPTY_SELECTION);
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [dialog, setDialog] = useState<{ milestone?: Milestone } | null>(null);
-  /** New-task dialog; `date` is the double-clicked day (local yyyy-mm-dd). */
+  /** New-task dialog; `date` is a local yyyy-mm-dd (default today). */
   const [taskDialog, setTaskDialog] = useState<{ date?: string } | null>(null);
   useEffect(() => {
     const visible = new Set(order);
     setSelection((s) => pruneSelection(s, visible));
-    setExpanded((k) => (k && !visible.has(k) ? null : k));
+    setOpen((prev) =>
+      [...prev].every((k) => visible.has(k)) ? prev : new Set([...prev].filter((k) => visible.has(k))),
+    );
   }, [order]);
+
+  const allOpen = taskKeys.length > 0 && taskKeys.every((k) => open.has(k));
+  const toggleCard = (key: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
 
   const selectedTaskIds = [...selection.ids].filter((k) => k.startsWith('t:')).map((k) => k.slice(2));
   const selectedMilestoneIds = [...selection.ids].filter((k) => k.startsWith('m:')).map((k) => k.slice(2));
 
   const onItemClick = (item: Item, e: MouseEvent | { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => {
-    const next = clickSelection(selection, item.key, order, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey });
+    const next = clickSelection(selection, item.key, order, {
+      ctrl: e.ctrlKey || e.metaKey,
+      shift: e.shiftKey,
+    });
     if (next) return setSelection(next);
     setSelection({ ids: new Set(), anchor: item.key });
-    if (item.kind === 'task') setExpanded((k) => (k === item.key ? null : item.key));
+    if (item.kind === 'task') toggleCard(item.key);
     else setDialog({ milestone: item.milestone });
   };
 
@@ -148,12 +249,16 @@ export function RoadmapView() {
     }
     const ids = selectedTaskIds;
     if (ids.length && (await actions.deleteTasks(ids))) {
-      showToast({ message: t.roadmap.archivedMany(ids.length), action: { label: t.undo, run: () => void actions.restoreTasks(ids) } });
+      showToast({
+        message: t.roadmap.archivedMany(ids.length),
+        action: { label: t.undo, run: () => void actions.restoreTasks(ids) },
+      });
     }
     setSelection(EMPTY_SELECTION);
   };
 
-  // Esc clears the selection (then collapses); Delete archives the selection. Not while typing or in a dialog.
+  // Esc clears the selection (then closes the open cards); Delete archives the selection.
+  // Not while typing or in a dialog.
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {});
   keyHandler.current = (e: KeyboardEvent) => {
     if (e.defaultPrevented || openTaskId || dialog || taskDialog || document.querySelector('.modal')) return;
@@ -161,7 +266,7 @@ export function RoadmapView() {
     if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
     if (e.key === 'Escape') {
       if (selection.ids.size) setSelection(EMPTY_SELECTION);
-      else if (expanded) setExpanded(null);
+      else if (open.size) setOpen(new Set());
       else return;
       e.preventDefault();
     } else if (e.key === 'Delete' && selection.ids.size) {
@@ -175,49 +280,267 @@ export function RoadmapView() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // ---- layout ----
-  const range = useMemo(() => visibleRange(items.map((i) => i.date), zoom), [items, zoom]);
-  const width = totalWidth(range, zoom);
-  const layout = useMemo(() => {
-    const taskSpans = items
-      .filter((i) => i.kind === 'task')
-      .map((i) => ({ id: i.key, left: xOf(i.date, range, zoom) - 10, width: TASK_WIDTH }));
-    const milestoneSpans = items
-      .filter((i) => i.kind === 'milestone')
-      .map((i) => ({ id: i.key, left: xOf(i.date, range, zoom) - 8, width: MILESTONE_WIDTH }));
-    return { tasks: packRows(taskSpans), milestones: packRows(milestoneSpans) };
-  }, [items, range, zoom]);
-  const milestoneBand = Math.max(1, layout.milestones.count) * MILESTONE_ROW + 10;
-  const tasksTop = AXIS_HEIGHT + milestoneBand;
-  const expandedRow = expanded ? (layout.tasks.rows.get(expanded) ?? 0) : 0;
-  const height = Math.max(
-    tasksTop + Math.max(3, layout.tasks.count) * TASK_ROW + 24,
-    expanded ? tasksTop + expandedRow * TASK_ROW + EXPANDED_HEIGHT + 24 : 0,
-  );
+  // ---- the calendar line: one tick per day / week / month, up to 1 year from now (or the last item) ----
+  const slots = useMemo(() => {
+    const { start, end } = lineRange(
+      new Date(),
+      tasks.map((x) => new Date(x.createdAt)),
+      items.map((i) => i.date),
+    );
+    return buildSlots(start, end, zoom);
+  }, [tasks, items, zoom]);
 
-  // ---- scroll to today on open and when the zoom changes ----
+  // ---- scrolling: sticky date, jump to today ----
   const scroller = useRef<HTMLDivElement>(null);
-  const scrollToToday = (smooth = false) => {
+  const [sticky, setSticky] = useState('');
+  const rows = () => [...(scroller.current?.querySelectorAll<HTMLElement>('.rm-row[data-date]') ?? [])];
+  const stickyEdge = () => {
+    const el = scroller.current!;
+    const box = el.getBoundingClientRect();
+    if (!vertical) return box.left;
+    return box.top + (el.querySelector('.rm__sticky')?.getBoundingClientRect().height ?? 0);
+  };
+  const updateSticky = () => {
+    if (!scroller.current) return;
+    const edge = stickyEdge();
+    const all = rows();
+    const first =
+      all.find((r) => {
+        const b = r.getBoundingClientRect();
+        return (vertical ? b.bottom : b.right) > edge;
+      }) ?? all.at(-1);
+    const label = first ? groupLabel(new Date(first.dataset.date!), zoom) : '';
+    setSticky((prev) => (prev === label ? prev : label));
+  };
+  const scrollToToday = (smooth = false) => scrollToDate(new Date(), smooth);
+  /** Scrolls the tick of `date`'s day / week / month to the start of the view. */
+  const scrollToDate = (date: Date, smooth = false) => {
     const el = scroller.current;
     if (!el) return;
-    const left = Math.max(0, xOf(new Date(), range, zoom) - el.clientWidth * 0.3);
-    if (smooth && el.scrollTo) el.scrollTo({ left, behavior: 'smooth' });
-    else el.scrollLeft = left;
+    const row = el.querySelector<HTMLElement>(`.rm-row--tick[data-slot="${slotIndex(slots, date)}"]`);
+    if (!row) return;
+    const box = el.getBoundingClientRect();
+    const b = row.getBoundingClientRect();
+    const pos = vertical
+      ? Math.max(0, b.top - stickyEdge() + el.scrollTop - 12)
+      : Math.max(0, b.left - box.left + el.scrollLeft - 24);
+    if (smooth && el.scrollTo) el.scrollTo({ [vertical ? 'top' : 'left']: pos, behavior: 'smooth' });
+    else if (vertical) el.scrollTop = pos;
+    else el.scrollLeft = pos;
   };
-  useLayoutEffect(() => scrollToToday(), [zoom]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Date to keep in view after an automatic time-scale switch (instead of jumping to today). */
+  const focusAfterSwitch = useRef<Date | null>(null);
+  // Open at today, and jump back there when the zoom or layout changes.
+  useLayoutEffect(() => {
+    const focus = focusAfterSwitch.current;
+    focusAfterSwitch.current = null;
+    scrollToDate(focus ?? new Date());
+    updateSticky();
+  }, [zoom, layout]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => updateSticky(), [items, open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ---- drag ----
+  // ---- visual zoom (scale), saved per layout ----
+  // The scale is painted directly on the timeline every animation frame (smooth), and only committed to
+  // React state / settings once it settles. `live` is what is on screen right now.
+  const [scale, setScaleState] = useState(settings.roadmapScale[layout]);
+  const live = useRef(scale);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const scaleLabel = useRef<HTMLSpanElement>(null);
+  const latestSettings = useRef(settings);
+  latestSettings.current = settings;
+  const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const anim = useRef<{
+    to: number;
+    at: { x: number; y: number };
+    raf: number;
+  } | null>(null);
+  const cancelAnim = () => {
+    if (anim.current?.raf) cancelAnimationFrame(anim.current.raf);
+    anim.current = null;
+  };
+  useEffect(() => () => (clearTimeout(saveTimer.current), cancelAnim()), []);
+  // Each layout keeps its own scale.
+  useLayoutEffect(() => {
+    cancelAnim();
+    live.current = settings.roadmapScale[layout];
+    setScaleState(live.current);
+  }, [layout]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The % label is written directly (it changes every animation frame); React never owns its text.
+  useLayoutEffect(() => {
+    if (scaleLabel.current) scaleLabel.current.textContent = `${Math.round(live.current * 100)}%`;
+  });
+  /** Where the scale is heading (the animation target), or what is on screen. */
+  const targetScale = () => anim.current?.to ?? live.current;
+  /** Paints `next` now, keeping the content point at `at` (px inside the scroller) in place. */
+  const paint = (next: number, at: { x: number; y: number }) => {
+    const el = scroller.current;
+    const from = live.current;
+    if (next === from) return;
+    if (innerRef.current) innerRef.current.style.zoom = String(next);
+    live.current = next;
+    if (el) {
+      el.scrollLeft = anchoredScroll(el.scrollLeft, at.x, from, next);
+      el.scrollTop = anchoredScroll(el.scrollTop, at.y, from, next);
+    }
+    if (scaleLabel.current) scaleLabel.current.textContent = `${Math.round(next * 100)}%`;
+  };
+  /** Commits the settled scale to React state and saves it (debounced). */
+  const commit = (value: number) => {
+    setScaleState(value);
+    updateSticky();
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      const current = latestSettings.current.roadmapScale;
+      if (current[layout] !== value) void update({ roadmapScale: { ...current, [layout]: value } });
+    }, 300);
+  };
+  /** Eases the on-screen scale toward `to` (exponential smoothing, ~150 ms). */
+  const animateTo = (to: number, at: { x: number; y: number }) => {
+    const a = anim.current ?? { to, at, raf: 0 };
+    a.to = to;
+    a.at = at;
+    anim.current = a;
+    if (a.raf) return;
+    const step = () => {
+      const cur = live.current;
+      const next = Math.abs(a.to - cur) < 0.003 ? a.to : cur + (a.to - cur) * 0.3;
+      paint(next, a.at);
+      if (next !== a.to) {
+        a.raf = requestAnimationFrame(step);
+      } else {
+        anim.current = null;
+        commit(next);
+      }
+    };
+    a.raf = requestAnimationFrame(step);
+  };
+  /** `raw` may go past the limits: with auto time scale on, that is what switches Day / Week / Month. */
+  const applyScale = (raw: number, cursor?: { x: number; y: number }) => {
+    const el = scroller.current;
+    const at = cursor ?? {
+      x: (el?.clientWidth ?? 0) / 2,
+      y: (el?.clientHeight ?? 0) / 2,
+    };
+    // Auto time scale: below 50% / above 200% switch Day / Week / Month and go back to 100%, keeping the
+    // date under the cursor (or the centre) in view.
+    const switchTo = settings.roadmapAutoScale ? autoZoom(zoom, raw, ROADMAP_AUTO_OUT, ROADMAP_AUTO_IN) : null;
+    if (switchTo) {
+      cancelAnim();
+      if (el) {
+        const box = el.getBoundingClientRect();
+        const spot = vertical ? box.top + at.y : box.left + at.x;
+        let date: string | undefined;
+        for (const row of rows()) {
+          const b = row.getBoundingClientRect();
+          if ((vertical ? b.top : b.left) > spot) break;
+          date = row.dataset.date;
+        }
+        focusAfterSwitch.current = date ? new Date(date) : null;
+      }
+      clearTimeout(saveTimer.current);
+      live.current = 1;
+      if (innerRef.current) innerRef.current.style.zoom = '1';
+      setScaleState(1);
+      void update({
+        roadmapZoom: switchTo,
+        roadmapScale: { ...latestSettings.current.roadmapScale, [layout]: 1 },
+      });
+      return;
+    }
+    const next = clampScale(raw, ROADMAP_SCALE_MIN, ROADMAP_SCALE_MAX);
+    if (next === targetScale()) return;
+    animateTo(next, at);
+  };
+  const applyScaleRef = useRef(applyScale);
+  applyScaleRef.current = applyScale;
+  // Ctrl + wheel (and touchpad pinch) zooms toward the cursor. Native listener: React's is passive.
+  // Wheel steps accumulate on the animation target, so fast scrolling stays smooth.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      const box = el.getBoundingClientRect();
+      const lines = e.deltaMode === 1 ? 40 : 1; // Firefox-style line deltas
+      applyScaleRef.current(wheelScale(targetScale(), e.deltaY * lines), {
+        x: e.clientX - box.left,
+        y: e.clientY - box.top,
+      });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const canZoomIn = scale < ROADMAP_SCALE_MAX || (settings.roadmapAutoScale && zoom !== 'day');
+  const canZoomOut = scale > ROADMAP_SCALE_MIN || (settings.roadmapAutoScale && zoom !== 'month');
+  /** Buttons step from where the zoom is heading; at 200% the + goes past it (auto switch). */
+  const zoomButton = (dir: 1 | -1) => {
+    const from = targetScale();
+    if (dir > 0 && from >= ROADMAP_SCALE_MAX) return applyScale(ROADMAP_SCALE_MAX + 0.01);
+    applyScale(stepScale(from, dir));
+  };
+
+  // ---- drag along the line: the item moves tick by tick; its date beside the line follows ----
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
-  const [drag, setDrag] = useState<{ keys: ReadonlySet<string>; days: number } | null>(null);
+  const [drag, setDrag] = useState<{
+    keys: ReadonlySet<string>;
+    active: string;
+    delta: number;
+    days: number;
+  } | null>(null);
+  /** Where the dragged item's node sat on the line (content px) and its slot, when the drag started. */
+  const dragOrigin = useRef<{ pos: number; slot: number; date: Date } | null>(null);
   const justDragged = useRef(false);
+  const along = (d: { x: number; y: number }) => (vertical ? d.y : d.x);
+  /** Position along the line, in scrolled-content px. `edge` = start edge (ticks) or centre (nodes). */
+  const linePos = (el: Element, edge: 'start' | 'center') => {
+    const sc = scroller.current!;
+    const box = sc.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    return vertical
+      ? b.top + (edge === 'center' ? b.height / 2 : 0) - box.top + sc.scrollTop
+      : b.left + (edge === 'center' ? b.width / 2 : 0) - box.left + sc.scrollLeft;
+  };
+  /** The slot whose part of the line contains `pos`. */
+  const slotAt = (pos: number) => {
+    let slot = 0;
+    for (const tick of scroller.current?.querySelectorAll<HTMLElement>('.rm-row--tick') ?? []) {
+      if (linePos(tick, 'start') > pos) break;
+      slot = Number(tick.dataset.slot);
+    }
+    return slot;
+  };
+  /** Whole days the active item moves when dragged by `delta` px. */
+  const dragDays = (delta: number) => {
+    const origin = dragOrigin.current;
+    if (!origin) return 0;
+    return stepDays(origin.date, slotAt(origin.pos + delta) - origin.slot, zoom);
+  };
   const groupFor = (key: string): ReadonlySet<string> =>
     selection.ids.has(key) && selection.ids.size > 1 ? selection.ids : new Set([key]);
-  const onDragStart = ({ active }: DragStartEvent) => setDrag({ keys: groupFor(String(active.id)), days: 0 });
-  const onDragMove = ({ delta }: DragMoveEvent) =>
-    setDrag((d) => (d ? { ...d, days: daysFromDelta(delta.x, zoom) } : d));
+  const onDragStart = ({ active }: DragStartEvent) => {
+    const key = String(active.id);
+    const item = items.find((i) => i.key === key);
+    const node = scroller.current?.querySelector(`.rm-row[data-key="${key}"] .rm-node`);
+    dragOrigin.current =
+      item && node
+        ? {
+            pos: linePos(node, 'center'),
+            slot: slotIndex(slots, item.date),
+            date: item.date,
+          }
+        : null;
+    setDrag({ keys: groupFor(key), active: key, delta: 0, days: 0 });
+  };
+  const onDragMove = ({ delta }: DragMoveEvent) => {
+    const px = along(delta);
+    const days = dragDays(px);
+    setDrag((d) => (d ? { ...d, delta: px, days } : d));
+  };
   const onDragEnd = ({ active, delta }: DragEndEvent) => {
     const keys = groupFor(String(active.id));
-    const days = daysFromDelta(delta.x, zoom);
+    const days = dragDays(along(delta));
+    dragOrigin.current = null;
     setDrag(null);
     justDragged.current = true;
     setTimeout(() => (justDragged.current = false), 0);
@@ -232,14 +555,94 @@ export function RoadmapView() {
       days,
     );
   };
-  const dragOffset = (key: string) => (drag?.keys.has(key) ? drag.days * PX_PER_DAY[zoom] : 0);
+  const onDragCancel = () => {
+    dragOrigin.current = null;
+    setDrag(null);
+  };
+  /** While dragging, an item's row follows the pointer along the line and shows the date it would get. */
+  const dragView = (item: Item): { style?: CSSProperties; date: Date } => {
+    if (!drag?.keys.has(item.key)) return { date: item.date };
+    const px = drag.delta / live.current;
+    const date = new Date(item.date);
+    date.setDate(date.getDate() + drag.days);
+    return {
+      style: {
+        transform: vertical ? `translateY(${px}px)` : `translateX(${px}px)`,
+      },
+      date,
+    };
+  };
   const click = (item: Item) => (e: MouseEvent) => {
     if (justDragged.current) return;
     onItemClick(item, e);
   };
 
-  const today = xOf(new Date(), range, zoom);
-  const axis = useMemo(() => ticks(range, zoom), [range, zoom]);
+  // ---- the line: a tick per slot, then that slot's items ----
+  const todaySlot = slotIndex(slots, new Date());
+  const rowsOut: ReactNode[] = [];
+  let next = 0;
+  slots.forEach((slot, si) => {
+    rowsOut.push(
+      <li
+        key={`s:${si}`}
+        className={`rm-row rm-row--tick${isMajorTick(slot, zoom) ? ' is-major' : ''}${si === todaySlot ? ' is-today' : ''}`}
+        data-slot={si}
+        data-date={slot.toISOString()}
+      >
+        <span className="rm-tick" aria-hidden="true" />
+        <span className="rm-tick__label">
+          {si === todaySlot && zoom === 'day' ? t.roadmap.today : tickLabel(slot, zoom, LOCALE)}
+        </span>
+      </li>,
+    );
+    const until = slots[si + 1]?.getTime() ?? Infinity;
+    for (; next < items.length && items[next]!.date.getTime() < until; next++) {
+      const item = items[next]!;
+      const side = next % 2 === 0 ? 'a' : 'b';
+      const selected = selection.ids.has(item.key);
+      const dragging = drag?.keys.has(item.key) ?? false;
+      const view = dragView(item);
+      if (item.kind === 'milestone') {
+        rowsOut.push(
+          <MilestoneRow
+            key={item.key}
+            item={item}
+            side={side}
+            date={view.date}
+            category={categoryById.get(item.milestone.categoryId)}
+            linked={tasks.filter((x) => x.milestoneId === item.milestone.id).length}
+            selected={selected}
+            dragging={dragging}
+            style={view.style}
+            onClick={click(item)}
+          />,
+        );
+        continue;
+      }
+      rowsOut.push(
+        <TaskRow
+          key={item.key}
+          item={item}
+          side={side}
+          date={view.date}
+          category={categoryById.get(item.task.categoryId)}
+          milestone={item.task.milestoneId ? milestones.find((m) => m.id === item.task.milestoneId) : undefined}
+          subtasks={subtaskCounts[item.task.id]}
+          noteCount={noteCounts[item.task.id] ?? 0}
+          selected={selected}
+          open={open.has(item.key)}
+          dragging={dragging}
+          style={view.style}
+          onClick={click(item)}
+          onToggleDone={(done) =>
+            void (done ? actions.completeTask(item.task.id) : actions.uncompleteTask(item.task.id))
+          }
+          onOpenDetails={() => openTask(item.task.id)}
+        />,
+      );
+    }
+  });
+
   const anyFilter = categoryIds.size > 0 || shared.search.trim() !== '';
 
   return (
@@ -247,6 +650,19 @@ export function RoadmapView() {
       <div className="toolbar">
         <FilterChips selected={categoryIds} onToggle={toggleCategory} onClear={() => saveFilter(new Set())} />
         <div className="roadmap-tools">
+          <div className="segmented" role="radiogroup" aria-label={t.roadmap.layout}>
+            {ROADMAP_LAYOUTS.map((l: RoadmapLayout) => (
+              <button
+                key={l}
+                role="radio"
+                aria-checked={layout === l}
+                className={layout === l ? 'is-on' : ''}
+                onClick={() => layout !== l && void update({ roadmapLayout: l })}
+              >
+                {t.roadmap.layoutName[l]}
+              </button>
+            ))}
+          </div>
           <div className="segmented" role="radiogroup" aria-label={t.roadmap.zoom}>
             {ROADMAP_ZOOMS.map((z: RoadmapZoom) => (
               <button
@@ -260,16 +676,54 @@ export function RoadmapView() {
               </button>
             ))}
           </div>
+          <div className="segmented rm-scale" role="group" aria-label={t.roadmap.scale}>
+            <button
+              aria-label={t.roadmap.zoomOut}
+              title={t.roadmap.zoomOut}
+              disabled={!canZoomOut}
+              onClick={() => zoomButton(-1)}
+            >
+              −
+            </button>
+            <button
+              className="rm-scale__value"
+              aria-label={t.roadmap.resetZoom}
+              title={t.roadmap.resetZoom}
+              onClick={() => applyScale(1)}
+            >
+              <span ref={scaleLabel} />
+            </button>
+            <button
+              aria-label={t.roadmap.zoomIn}
+              title={t.roadmap.zoomIn}
+              disabled={!canZoomIn}
+              onClick={() => zoomButton(1)}
+            >
+              +
+            </button>
+          </div>
+          <label className="rm-auto" title={t.roadmap.autoScaleHint}>
+            <input
+              type="checkbox"
+              checked={settings.roadmapAutoScale}
+              onChange={(e) => void update({ roadmapAutoScale: e.target.checked })}
+            />
+            {t.roadmap.autoScale}
+          </label>
           <button className="btn btn--ghost btn--sm" onClick={() => scrollToToday(true)}>
             {t.roadmap.today}
+          </button>
+          <button
+            className="btn btn--ghost btn--sm"
+            disabled={taskKeys.length === 0}
+            onClick={() => setOpen(allOpen ? new Set() : new Set(taskKeys))}
+          >
+            {allOpen ? t.roadmap.closeAll : t.roadmap.openAll}
           </button>
           <button className="btn btn--sm" onClick={() => setTaskDialog({})}>
             <Icon name="plus" size={13} /> {t.roadmap.newTask}
           </button>
-          <button
-            className="btn btn--primary btn--sm"
-            onClick={() => setDialog({})}
-          >
+          <button className="btn btn--primary btn--sm" onClick={() => setDialog({})}>
             <Icon name="diamond" size={13} /> {t.roadmap.newMilestone}
           </button>
         </div>
@@ -287,81 +741,42 @@ export function RoadmapView() {
         />
       )}
 
-      {items.length === 0 ? (
-        <p className="state">{anyFilter ? t.roadmap.noMatches : t.roadmap.empty}</p>
-      ) : (
-        <DndContext sensors={sensors} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} onDragCancel={() => setDrag(null)}>
-          <div className="roadmap" ref={scroller} role="region" aria-label={t.roadmap.label}>
-            <div
-              className="roadmap__canvas"
-              style={{ width, height }}
-              onDoubleClick={(e) => {
-                // Only empty timeline space: not a task, milestone or the axis labels.
-                if ((e.target as HTMLElement).closest('.rm-task, .rm-milestone')) return;
-                const left = e.currentTarget.getBoundingClientRect().left;
-                const day = addDays(range.start, Math.floor((e.clientX - left) / PX_PER_DAY[zoom]));
-                setTaskDialog({ date: dateInputFromIso(day.toISOString()) });
-              }}
-            >
-              <div className="roadmap__axis" style={{ width, height: AXIS_HEIGHT }}>
-                {axis.map((tick) => (
-                  <span
-                    key={tick.x}
-                    className={`roadmap__tick${tick.major ? ' is-major' : ''}`}
-                    style={{ left: tick.x }}
-                  >
-                    {tick.label}
-                  </span>
-                ))}
-              </div>
-              {axis.map((tick) => (
-                <span key={tick.x} className={`roadmap__grid${tick.major ? ' is-major' : ''}`} style={{ left: tick.x }} />
-              ))}
-              <span className="roadmap__today" style={{ left: today }} title={t.roadmap.today} />
-
-              {items.map((item) => {
-                const selected = selection.ids.has(item.key);
-                const offset = dragOffset(item.key);
-                const x = xOf(item.date, range, zoom);
-                if (item.kind === 'milestone') {
-                  const row = layout.milestones.rows.get(item.key) ?? 0;
-                  return (
-                    <MilestoneMarker
-                      key={item.key}
-                      item={item}
-                      category={categoryById.get(item.milestone.categoryId)}
-                      x={x + offset}
-                      top={AXIS_HEIGHT + 6 + row * MILESTONE_ROW}
-                      lineTop={AXIS_HEIGHT + 6 + row * MILESTONE_ROW + 20}
-                      selected={selected}
-                      dragging={offset !== 0 || (drag?.keys.has(item.key) ?? false)}
-                      onClick={click(item)}
-                    />
-                  );
-                }
-                const row = layout.tasks.rows.get(item.key) ?? 0;
-                return (
-                  <TaskChip
-                    key={item.key}
-                    item={item}
-                    category={categoryById.get(item.task.categoryId)}
-                    milestone={item.task.milestoneId ? milestones.find((m) => m.id === item.task.milestoneId) : undefined}
-                    subtasks={subtaskCounts[item.task.id]}
-                    left={x - 10 + offset}
-                    top={tasksTop + row * TASK_ROW}
-                    selected={selected}
-                    open={expanded === item.key}
-                    dragging={drag?.keys.has(item.key) ?? false}
-                    onClick={click(item)}
-                    onCollapse={() => setExpanded(null)}
-                    onToggleDone={(done) => void (done ? actions.completeTask(item.task.id) : actions.uncompleteTask(item.task.id))}
-                  />
-                );
-              })}
+      {items.length === 0 && <p className="rm-empty muted">{anyFilter ? t.roadmap.noMatches : t.roadmap.empty}</p>}
+      <DndContext
+        sensors={sensors}
+        onDragStart={onDragStart}
+        onDragMove={onDragMove}
+        onDragEnd={onDragEnd}
+        onDragCancel={onDragCancel}
+      >
+        <div
+          className={`rm rm--${layout}`}
+          ref={scroller}
+          role="region"
+          aria-label={t.roadmap.label}
+          onScroll={updateSticky}
+          onDoubleClick={(e) => {
+            // Only empty space on the line: not a card, a milestone or the sticky date.
+            if ((e.target as HTMLElement).closest('.rm-card, .rm-milestone, .rm__sticky')) return;
+            // The new task gets the date of the nearest item before the clicked spot (today if none).
+            const at = vertical ? e.clientY : e.clientX;
+            let date: string | undefined;
+            for (const row of rows()) {
+              const b = row.getBoundingClientRect();
+              if ((vertical ? b.top : b.left) > at) break;
+              date = row.dataset.date;
+            }
+            setTaskDialog({ date: date ? dateInputFromIso(date) : undefined });
+          }}
+        >
+          <div className="rm__inner" ref={innerRef} style={{ zoom: live.current }}>
+            <div className="rm__sticky" aria-live="polite">
+              {sticky}
             </div>
+            <ol className="rm__line">{rowsOut}</ol>
           </div>
-        </DndContext>
-      )}
+        </div>
+      </DndContext>
       <p className="roadmap__hint muted">{t.roadmap.hint}</p>
 
       {taskDialog && (
@@ -382,200 +797,261 @@ export function RoadmapView() {
   );
 }
 
-function MilestoneMarker({
+/** The date beside the line, on the other side from the card. */
+function When({ date, overdue }: { date: Date; overdue?: boolean }) {
+  return (
+    <div className="rm-when">
+      <span className={`rm-when__date${overdue ? ' is-overdue' : ''}`}>{fullDate(date)}</span>
+      <span className="rm-when__rel">{t.roadmap.relative(relativeDays(date))}</span>
+    </div>
+  );
+}
+
+function MilestoneRow({
   item,
+  side,
+  date,
   category,
-  x,
-  top,
-  lineTop,
+  linked,
   selected,
   dragging,
+  style,
   onClick,
 }: {
   item: Extract<Item, { kind: 'milestone' }>;
+  side: 'a' | 'b';
+  /** Shown beside the line: the item's date, or while dragging the date it would get. */
+  date: Date;
   category: Category | undefined;
-  x: number;
-  top: number;
-  lineTop: number;
+  linked: number;
   selected: boolean;
   dragging: boolean;
+  style: CSSProperties | undefined;
   onClick: (e: MouseEvent) => void;
 }) {
   const { setNodeRef, listeners, attributes } = useDraggable({ id: item.key });
   const color = category?.color ?? 'var(--muted)';
-  const label = t.roadmap.milestoneLabel(item.title, formatDay(item.milestone.date));
+  const label = t.roadmap.milestoneLabel(item.title, fullDate(item.date));
   return (
-    <>
-      <span className="roadmap__mline" style={{ left: x, top: lineTop, borderColor: color }} aria-hidden="true" />
+    <li
+      className={`rm-row rm-row--${side} rm-row--milestone${dragging ? ' is-dragging' : ''}`}
+      data-key={item.key}
+      data-date={item.date.toISOString()}
+      style={style}
+    >
+      <span className="rm-node rm-node--milestone" style={{ background: color }} aria-hidden="true" />
+      <When date={date} />
       <button
         ref={setNodeRef}
         {...attributes}
         {...listeners}
         type="button"
-        data-key={item.key}
         aria-label={label}
         aria-pressed={selected}
         title={label}
-        className={`rm-milestone${selected ? ' is-selected' : ''}${dragging ? ' is-dragging' : ''}`}
-        style={{ left: x - 8, top }}
+        className={`rm-milestone${selected ? ' is-selected' : ''}`}
+        style={{ ['--cat' as string]: color }}
         onClick={onClick}
       >
-        <span className="rm-milestone__diamond" style={{ background: color }} aria-hidden="true" />
+        <span className="rm-milestone__kicker">
+          <Icon name="diamond" size={11} /> {t.drawer.milestone}
+        </span>
         <span className="rm-milestone__title">{item.title}</span>
+        {linked > 0 && <span className="rm-milestone__count">{t.milestone.linkedTasks(linked)}</span>}
       </button>
-    </>
+    </li>
   );
 }
 
-function TaskChip({
+function TaskRow({
   item,
+  side,
+  date,
   category,
   milestone,
   subtasks,
-  left,
-  top,
+  noteCount,
   selected,
   open,
   dragging,
+  style,
   onClick,
-  onCollapse,
   onToggleDone,
+  onOpenDetails,
 }: {
   item: Extract<Item, { kind: 'task' }>;
+  side: 'a' | 'b';
+  /** Shown beside the line: the due date, or while dragging the date it would get. */
+  date: Date;
   category: Category | undefined;
   milestone: Milestone | undefined;
   subtasks: { done: number; total: number } | undefined;
-  left: number;
-  top: number;
+  noteCount: number;
   selected: boolean;
   open: boolean;
   dragging: boolean;
+  style: CSSProperties | undefined;
   onClick: (e: MouseEvent) => void;
-  onCollapse: () => void;
   onToggleDone: (done: boolean) => void;
+  onOpenDetails: () => void;
 }) {
-  const { openTask } = useViewState();
   const { setNodeRef, listeners, attributes } = useDraggable({ id: item.key });
+  const { settings } = useSettings();
   const task = item.task;
+  // Same rule as the Board: only the priorities chosen in Settings show on a closed card.
+  const showPriority = settings.visiblePriorities.includes(task.priority);
+  const [addingNote, setAddingNote] = useState(false);
+  const stopAdding = useCallback(() => setAddingNote(false), []);
   const done = task.status === 'done';
+  const summary = summaryOf(task.description);
   const color = category?.color ?? 'var(--muted)';
   return (
-    <div
-      className={[
-        'rm-task',
-        done && 'rm-task--done',
-        open && 'rm-task--open',
-        selected && 'is-selected',
-        dragging && 'is-dragging',
-      ]
-        .filter(Boolean)
-        .join(' ')}
-      style={{ left, top, ['--cat' as string]: color }}
+    <li
+      className={`rm-row rm-row--${side} rm-row--task${dragging ? ' is-dragging' : ''}`}
       data-key={item.key}
+      data-date={item.date.toISOString()}
+      style={style}
     >
-      <div
-        ref={setNodeRef}
-        {...attributes}
-        {...listeners}
-        role="button"
-        tabIndex={0}
-        aria-label={item.title}
-        aria-pressed={selected}
-        aria-expanded={open}
-        className="rm-task__head"
-        title={`${item.title} · ${formatDay(task.dueAt!)}`}
-        onClick={onClick}
-        onKeyDown={(e) => {
-          if (e.target !== e.currentTarget) return;
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            onClick(e as unknown as MouseEvent);
-          }
-        }}
-      >
-        <span className="rm-task__dot" aria-hidden="true" />
-        <Checkbox
-          checked={done}
-          onChange={onToggleDone}
-          label={done ? t.markNotDone(task.title) : t.markDone(task.title)}
-        />
-        <span className="rm-task__title">{item.title}</span>
-        {subtasks && subtasks.total > 0 && (
-          <span className="rm-task__subs" aria-label={t.subtasks.count(subtasks.done, subtasks.total)}>
-            {subtasks.done}/{subtasks.total}
-          </span>
-        )}
-        {milestone && (
-          <span className="rm-task__ms" title={t.roadmap.linkedTo(milestone.title)} aria-label={t.roadmap.linkedTo(milestone.title)}>
-            <Icon name="diamond" size={10} />
-          </span>
-        )}
+      <span className={`rm-node rm-node--${task.status}`} aria-hidden="true" />
+      <When date={date} overdue={!dragging && isOverdue(task)} />
+      <div className="rm-cardwrap">
+        {/* Notes sit on top of the card, outside it; the card keeps its normal shape. */}
+        <StickyNotes taskId={task.id} count={noteCount} adding={addingNote} onAddDone={stopAdding} />
+        <div
+          className={['rm-card', done && 'rm-card--done', open && 'rm-card--open', selected && 'is-selected']
+            .filter(Boolean)
+            .join(' ')}
+          style={{ ['--cat' as string]: color }}
+        >
+          <div
+            ref={setNodeRef}
+            {...attributes}
+            {...listeners}
+            role="button"
+            tabIndex={0}
+            aria-label={item.title}
+            aria-pressed={selected}
+            aria-expanded={open}
+            className="rm-card__head"
+            onClick={onClick}
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick(e as unknown as MouseEvent);
+              }
+            }}
+          >
+            <span className="rm-card__main">
+              <span className="rm-card__meta">
+                <Checkbox
+                  checked={done}
+                  onChange={onToggleDone}
+                  label={done ? t.markNotDone(task.title) : t.markDone(task.title)}
+                />
+                <span className={`rm-pill rm-pill--${task.status}`}>{t.status[task.status]}</span>
+                {showPriority && <span className={`prio prio--${task.priority}`}>{t.priority[task.priority]}</span>}
+                {category && <span className="rm-card__cat">{category.name}</span>}
+                {subtasks && subtasks.total > 0 && (
+                  <span className="rm-card__subs" aria-label={t.subtasks.count(subtasks.done, subtasks.total)}>
+                    {subtasks.done}/{subtasks.total}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className={`rm-card__note badge badge--button${noteCount ? '' : ' is-empty'}`}
+                  aria-label={t.roadmap.addNote(item.title)}
+                  title={noteCount ? t.notesCount(noteCount) : t.notes.add}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setAddingNote(true);
+                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => e.stopPropagation()}
+                >
+                  <Icon name="note" size={12} />
+                  {noteCount > 0 && noteCount}
+                </button>
+              </span>
+              <span className="rm-card__title">{item.title}</span>
+              {summary && <span className="rm-card__summary">{summary}</span>}
+            </span>
+            <Icon name="chevron" size={18} className={`rm-card__chev${open ? ' is-open' : ''}`} />
+          </div>
+          {open && (
+            <CardBody
+              task={task}
+              category={category}
+              milestone={milestone}
+              subtasks={subtasks}
+              onOpenDetails={onOpenDetails}
+            />
+          )}
+        </div>
       </div>
-      {open && (
-        <ExpandedTask task={task} category={category} milestone={milestone} onCollapse={onCollapse} onOpen={() => openTask(task.id)} />
-      )}
-    </div>
+    </li>
   );
 }
 
-function ExpandedTask({
+function CardBody({
   task,
   category,
   milestone,
-  onCollapse,
-  onOpen,
+  subtasks,
+  onOpenDetails,
 }: {
   task: Task;
   category: Category | undefined;
   milestone: Milestone | undefined;
-  onCollapse: () => void;
-  onOpen: () => void;
+  subtasks: { done: number; total: number } | undefined;
+  onOpenDetails: () => void;
 }) {
-  const overdue = isOverdue(task);
+  const pct = subtasks && subtasks.total > 0 ? Math.round((subtasks.done / subtasks.total) * 100) : null;
   return (
-    <div className="rm-task__body" onPointerDown={(e) => e.stopPropagation()}>
-      <div className="rm-task__meta">
-        <span className={`badge${overdue ? ' badge--overdue' : ''}`}>
-          <Icon name="clock" size={12} />
-          {formatDay(task.dueAt!)}
-        </span>
-        {category && <span className="badge">{category.name}</span>}
-        {milestone && (
-          <span className="badge">
-            <Icon name="diamond" size={11} />
-            {milestone.title}
-          </span>
-        )}
-        <span className={`prio prio--${task.priority}`}>{t.priority[task.priority]}</span>
-      </div>
-      <Section title={t.drawer.description}>
-        {task.description?.trim() ? (
-          <MarkdownView source={task.description} className="rm-task__desc" />
-        ) : (
-          <p className="muted">{t.roadmap.noDescription}</p>
-        )}
-      </Section>
-      <Section title={t.subtasks.title}>
+    <div className="rm-card__body" onPointerDown={(e) => e.stopPropagation()}>
+      {task.description?.trim() ? (
+        <MarkdownView source={task.description} className="rm-card__desc" />
+      ) : (
+        <p className="muted rm-card__desc">{t.roadmap.noDescription}</p>
+      )}
+      <dl className="rm-card__grid">
+        <div>
+          <dt>{t.drawer.due}</dt>
+          <dd className={isOverdue(task) ? 'is-overdue' : undefined}>{fullDate(new Date(task.dueAt!))}</dd>
+        </div>
+        <div>
+          <dt>{t.drawer.category}</dt>
+          <dd>{category?.name ?? '—'}</dd>
+        </div>
+        <div>
+          <dt>{t.drawer.milestone}</dt>
+          <dd>{milestone?.title ?? t.drawer.noMilestone}</dd>
+        </div>
+      </dl>
+      {pct !== null && (
+        <div className="rm-progress">
+          <div className="rm-progress__label">
+            <span>{t.roadmap.progress}</span>
+            <span>{t.subtasks.count(subtasks!.done, subtasks!.total)}</span>
+          </div>
+          <div className="rm-progress__track">
+            <div className="rm-progress__bar" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+      )}
+      <section className="rm-card__section">
+        <h4>{t.subtasks.title}</h4>
         <SubtasksPanel taskId={task.id} />
-      </Section>
-      <div className="rm-task__foot">
-        <button className="btn btn--ghost btn--sm" onClick={onCollapse}>
-          {t.roadmap.collapse}
-        </button>
-        <button className="btn btn--sm" onClick={onOpen}>
+      </section>
+      <div className="rm-card__foot">
+        <span className={`rm-tag prio prio--${task.priority}`}>
+          {t.roadmap.priorityTag(t.priorityName[task.priority])}
+        </span>
+        <button className="btn btn--sm" onClick={onOpenDetails}>
           {t.roadmap.openDetails}
         </button>
       </div>
     </div>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="rm-task__section">
-      <h4>{title}</h4>
-      {children}
-    </section>
   );
 }
 
@@ -649,14 +1125,17 @@ function BulkBar({
           value=""
           onChange={(e) => {
             const v = e.target.value;
-            if (v) void actions.updateTasks(taskIds, { milestoneId: v === 'none' ? null : v });
+            if (v)
+              void actions.updateTasks(taskIds, {
+                milestoneId: v === 'none' ? null : v,
+              });
           }}
         >
           <option value="">{t.roadmap.setMilestone}</option>
           <option value="none">{t.roadmap.noMilestone}</option>
           {milestones.map((m) => (
             <option key={m.id} value={m.id}>
-              {m.title} · {formatDay(m.date)}
+              {m.title} · {fullDate(new Date(m.date))}
             </option>
           ))}
         </select>
@@ -664,7 +1143,12 @@ function BulkBar({
       <button className="btn btn--sm btn--ghost btn--danger-text" onClick={onArchive}>
         <Icon name="archive" size={13} /> {t.roadmap.archive}
       </button>
-      <button className="icon-btn icon-btn--sm" aria-label={t.roadmap.clearSelection} title={t.roadmap.clearSelection} onClick={onClear}>
+      <button
+        className="icon-btn icon-btn--sm"
+        aria-label={t.roadmap.clearSelection}
+        title={t.roadmap.clearSelection}
+        onClick={onClear}
+      >
         <Icon name="close" size={14} />
       </button>
     </div>
