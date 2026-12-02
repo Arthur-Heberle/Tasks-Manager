@@ -24,6 +24,10 @@ export interface FakeApi {
   hotkeyPauses: boolean[];
   calls: string[];
   exported: string | null;
+  /** "Start at login" state behind `app.getAutoStart` / `app.setAutoStart`. */
+  autoStart: { available: boolean; enabled: boolean };
+  /** Number of `app.quit` calls. */
+  quits: number;
 }
 
 /**
@@ -47,6 +51,8 @@ export function createFakeApi(): FakeApi {
     registeredHotkeys: [],
     takenHotkeys: new Set(),
     hotkeyPauses: [],
+    autoStart: { available: true, enabled: true },
+    quits: 0,
     external(fn) {
       const value = fn(board);
       emitDataChanged();
@@ -65,6 +71,18 @@ export function createFakeApi(): FakeApi {
       fake.registeredHotkeys.push(accelerator);
     },
     pauseHotkey: (paused) => fake.hotkeyPauses.push(paused),
+    autoStart: {
+      get available() {
+        return fake.autoStart.available;
+      },
+      isEnabled: () => fake.autoStart.available && fake.autoStart.enabled,
+      setEnabled: (on) => {
+        if (fake.autoStart.available) fake.autoStart.enabled = on;
+      },
+    },
+    quit: () => {
+      fake.quits++;
+    },
   };
   const handlers = createHandlers(deps);
   fake.api = buildApi(

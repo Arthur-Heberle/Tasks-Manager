@@ -11,6 +11,7 @@ import {
 } from '../shared/api.js';
 import { isValidAccelerator } from '../shared/hotkey.js';
 import { SettingsError, type SettingsStore } from './settings.js';
+import type { AutoStart } from './autostart.js';
 import type { AppUpdater } from './updater.js';
 
 export interface IpcDeps {
@@ -32,6 +33,10 @@ export interface IpcDeps {
   updater?: AppUpdater;
   /** Version shown when there is no updater. */
   appVersion?: string;
+  /** Start with Windows / at login. Absent = unavailable (tests). */
+  autoStart?: AutoStart;
+  /** Exits the app completely. */
+  quit?: () => void;
 }
 
 export type Handlers = {
@@ -62,6 +67,10 @@ export function snapshot(board: TaskBoard): Snapshot {
 export function createHandlers(deps: IpcDeps): Handlers {
   const { board, settings } = deps;
   const noUpdates = () => ({ state: 'disabled' as const, currentVersion: deps.appVersion ?? '' });
+  const autoStartStatus = () => ({
+    available: deps.autoStart?.available ?? false,
+    enabled: deps.autoStart?.isEnabled() ?? false,
+  });
   const changeSettings = (patch: Partial<Settings>): Settings => {
     const previous = settings.get();
     const next = settings.set(patch);
@@ -140,6 +149,13 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (typeof paused !== 'boolean') throw new SettingsError('pauseHotkey needs true or false');
       deps.pauseHotkey(paused);
     },
+    'app.getAutoStart': () => autoStartStatus(),
+    'app.setAutoStart': (enabled) => {
+      if (typeof enabled !== 'boolean') throw new SettingsError('setAutoStart needs true or false');
+      deps.autoStart?.setEnabled(enabled);
+      return autoStartStatus();
+    },
+    'app.quit': () => deps.quit?.(),
   };
 }
 

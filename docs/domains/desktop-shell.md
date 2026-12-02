@@ -7,6 +7,9 @@ between UI and core services.
 ## Responsibilities
 - Create the main window (board-ui) and the widget window.
 - **Tray icon** menu: Show/Hide, New task, Widget on/off, Start with Windows / Start at login (toggle), Quit.
+  Settings → **App** repeats Widget on/off, Start at login and Quit (`app.toggleWidget`, `app.getAutoStart` /
+  `app.setAutoStart`, `app.quit`), because some Linux desktops (plain GNOME, WSL) show no tray icon. Electron
+  can't tell whether a tray is shown, so they're always there; the popover loads their state each time it opens.
 - **Close = hide** to tray. **Quit** exits the process completely.
 - **Low-RAM tray mode:** when the main window is hidden, it is **destroyed** (not just hidden)
   to free memory (target about 60–80 MB in the tray). Showing it again (hotkey or tray) re-creates

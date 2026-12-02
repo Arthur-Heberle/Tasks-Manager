@@ -13,6 +13,8 @@ interface SettingsContextValue {
   pauseHotkey(paused: boolean): Promise<void>;
   /** In-app updates (status, check now, restart to update). */
   updates: Pick<UpdatesApi, 'getUpdateStatus' | 'checkForUpdates' | 'installUpdate'>;
+  /** Widget on/off, start at login and Quit (the tray's options, for desktops without a tray). */
+  shell: Pick<UpdatesApi, 'getSettings' | 'toggleWidget' | 'getAutoStart' | 'setAutoStart' | 'quit'>;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -79,7 +81,7 @@ export function SettingsProvider({
   );
 
   return (
-    <SettingsContext.Provider value={{ settings, loaded, update, setHotkey, pauseHotkey, updates: api.app }}>
+    <SettingsContext.Provider value={{ settings, loaded, update, setHotkey, pauseHotkey, updates: api.app, shell: api.app }}>
       {children}
     </SettingsContext.Provider>
   );

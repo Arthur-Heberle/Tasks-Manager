@@ -246,6 +246,16 @@ function start(): void {
     installUpdate: () => updater?.install(),
     quit,
   });
+  // Settings has the same options as the tray (some Linux desktops have no tray). Keep the tray's
+  // checkbox in sync when it changes there.
+  deps.autoStart = {
+    ...autoStart,
+    setEnabled: (on) => {
+      autoStart.setEnabled(on);
+      tray?.refresh();
+    },
+  };
+  deps.quit = quit;
 
   reminders = startRemindersRunner({
     board,

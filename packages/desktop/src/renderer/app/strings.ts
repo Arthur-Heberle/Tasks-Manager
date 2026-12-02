@@ -185,6 +185,13 @@ export const t = {
     updateError: 'Could not check for updates (offline?).',
     checkNow: 'Check now',
     restartToUpdate: 'Restart to update',
+    app: 'App',
+    showWidget: 'Show the widget',
+    startWithWindows: 'Start with Windows',
+    startAtLogin: 'Start at login',
+    installedOnly: '(installed app only)',
+    quit: 'Quit TaskBoard',
+    quitHint: 'Closing the window keeps TaskBoard running in the background.',
   },
 
   widget: {

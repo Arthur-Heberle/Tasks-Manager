@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
-import { SWITCHERS, THEMES, WIDGET_MODES, type Priority, type UpdateStatus } from '../../shared/api.js';
+import {
+  SWITCHERS,
+  THEMES,
+  WIDGET_MODES,
+  type AutoStartStatus,
+  type Priority,
+  type UpdateStatus,
+} from '../../shared/api.js';
 import { DEFAULT_HOTKEY, formatAccelerator } from '../../shared/hotkey.js';
 import { acceleratorFromEvent } from './hotkey.js';
 import { Popover } from '../views/shared/Popover.js';
@@ -111,8 +118,65 @@ export function SettingsPopover({ anchor, onClose }: { anchor: HTMLElement; onCl
           </div>
         </fieldset>
         <UpdatesField />
+        <AppField />
       </div>
     </Popover>
+  );
+}
+
+const IS_WINDOWS = navigator.userAgent.includes('Windows');
+
+/**
+ * The tray's options (widget on/off, start at login, Quit), also here because some Linux desktops
+ * have no tray. Loaded fresh each time Settings opens, so changes made from the tray show up.
+ */
+function AppField() {
+  const { shell } = useSettings();
+  const [widgetOn, setWidgetOn] = useState<boolean | null>(null);
+  const [autoStart, setAutoStart] = useState<AutoStartStatus | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    shell.getSettings().then((s) => alive && setWidgetOn(s.widgetEnabled), () => {});
+    shell.getAutoStart().then((s) => alive && setAutoStart(s), () => {});
+    return () => {
+      alive = false;
+    };
+  }, [shell]);
+
+  const startLabel = IS_WINDOWS ? t.settings.startWithWindows : t.settings.startAtLogin;
+  return (
+    <fieldset>
+      <legend>{t.settings.app}</legend>
+      <div className="settings__app">
+        <label className="settings__check">
+          <input
+            type="checkbox"
+            checked={widgetOn ?? false}
+            disabled={widgetOn === null}
+            onChange={() => void shell.toggleWidget().then(setWidgetOn, () => {})}
+          />
+          {t.settings.showWidget}
+        </label>
+        <label className="settings__check">
+          <input
+            type="checkbox"
+            checked={autoStart?.enabled ?? false}
+            disabled={!autoStart?.available}
+            onChange={() =>
+              autoStart && void shell.setAutoStart(!autoStart.enabled).then(setAutoStart, () => {})
+            }
+          />
+          {autoStart && !autoStart.available ? `${startLabel} ${t.settings.installedOnly}` : startLabel}
+        </label>
+        <div className="settings__quit">
+          <button className="btn btn--sm" onClick={() => void shell.quit()}>
+            {t.settings.quit}
+          </button>
+          <span className="muted">{t.settings.quitHint}</span>
+        </div>
+      </div>
+    </fieldset>
   );
 }
 

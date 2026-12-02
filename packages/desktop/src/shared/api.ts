@@ -177,6 +177,17 @@ export interface ApiMethods {
   'app.checkForUpdates': () => UpdateStatus;
   /** Restarts into the downloaded version. No-op unless one is ready. */
   'app.installUpdate': () => void;
+  /** "Start with Windows" / "Start at login". Also in Settings, for desktops without a tray. */
+  'app.getAutoStart': () => AutoStartStatus;
+  'app.setAutoStart': (enabled: boolean) => AutoStartStatus;
+  /** Exits the app completely (like tray → Quit). */
+  'app.quit': () => void;
+}
+
+export interface AutoStartStatus {
+  /** False in dev runs and on another DB: the option is shown disabled. */
+  available: boolean;
+  enabled: boolean;
 }
 
 export type ApiMethod = keyof ApiMethods;
@@ -231,6 +242,9 @@ export const API_METHODS: readonly ApiMethod[] = [
   'app.getUpdateStatus',
   'app.checkForUpdates',
   'app.installUpdate',
+  'app.getAutoStart',
+  'app.setAutoStart',
+  'app.quit',
   ...MUTATING_METHODS,
 ];
 
