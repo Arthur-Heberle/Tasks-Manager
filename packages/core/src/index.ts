@@ -59,6 +59,7 @@ export * from './shared/errors.js';
 export { defaultRuntime, immediateTransactor, type Runtime, type Transactor } from './shared/runtime.js';
 export * from './domains/categories/model.js';
 export * from './domains/tasks/model.js';
+export * from './domains/tasks/sort.js';
 export * from './domains/notes/model.js';
 export * from './domains/reminders/model.js';
 export * from './domains/subtasks/model.js';

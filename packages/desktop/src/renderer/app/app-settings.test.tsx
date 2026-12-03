@@ -70,3 +70,45 @@ describe('app options over IPC', () => {
     expect(await fake.api.app.getAutoStart()).toEqual({ available: true, enabled: false });
   });
 });
+
+describe('sort rules in settings', () => {
+  const rules = async () => (await fake.api.app.getSettings()).taskSortRules;
+
+  it('adds rules (the first one turns sorting on), changes field and direction, reorders and removes', async () => {
+    await openSettings();
+    const enabled = await screen.findByRole('checkbox', { name: /^Sort the board/ });
+    expect(enabled).toBeDisabled();
+    const add = screen.getByRole('button', { name: 'Add rule' });
+
+    await userEvent.click(add);
+    await waitFor(async () => expect(await rules()).toEqual([{ field: 'priority', direction: 'asc' }]));
+    expect((await fake.api.app.getSettings()).taskSortEnabled).toBe(true);
+    expect(enabled).toBeChecked();
+
+    await userEvent.click(add);
+    await waitFor(async () => expect(await rules()).toHaveLength(2));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Rule 2: Sort by' }), 'Title');
+    await userEvent.click(screen.getByRole('button', { name: 'A–Z' }));
+    await waitFor(async () =>
+      expect(await rules()).toEqual([
+        { field: 'priority', direction: 'asc' },
+        { field: 'title', direction: 'desc' },
+      ]),
+    );
+    // A field already used is not offered by another rule.
+    const first = screen.getByRole('combobox', { name: 'Rule 1: Sort by' });
+    expect([...first.querySelectorAll('option')].map((o) => o.textContent)).not.toContain('Title');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Move rule up (2)' }));
+    await waitFor(async () =>
+      expect((await rules()).map((r) => r.field)).toEqual(['title', 'priority']),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Remove rule (1)' }));
+    await waitFor(async () => expect(await rules()).toEqual([{ field: 'priority', direction: 'asc' }]));
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Sort Done too' }));
+    await waitFor(async () => expect((await fake.api.app.getSettings()).taskSortDone).toBe(true));
+    await userEvent.click(enabled);
+    await waitFor(async () => expect((await fake.api.app.getSettings()).taskSortEnabled).toBe(false));
+  });
+});

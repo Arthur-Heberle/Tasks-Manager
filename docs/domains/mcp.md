@@ -13,7 +13,7 @@ user's Claude subscription through Claude Code, so no API key is needed.
 ## Public contract (MCP tools)
 | Tool | Input | Result |
 |---|---|---|
-| `list_tasks` | `status?`, `category?`, `due_before?`, `search?`, `include_archived?` | tasks |
+| `list_tasks` | `status?`, `category?`, `due_before?`, `search?`, `include_archived?`, `sort?` | tasks |
 | `get_task` | `id` | task + subtasks + notes |
 | `create_task` | `title`, `description?`, `category?`, `priority?`, `due_at?`, `remind_at?` | task |
 | `update_task` | `id`, any editable fields | task |
@@ -158,4 +158,12 @@ Doing, do it, add a note, mark it done. Every write still asks for approval. Its
 ## Decisions
 - `delete_task` archives only. No restore or purge through MCP.
 - `list_tasks` can include archived tasks with `include_archived`.
+- `list_tasks` order (v1.4.0):
+  - Tasks are always grouped by status.
+  - Inside each status, the order is the user's saved sort, read on every call from `settings.json` next to the
+    database (`taskSortEnabled`, `taskSortRules`; Done only with `taskSortDone`). Otherwise it is board position.
+  - Claude may pass `sort: [{ field, direction }]` to override the saved sort. The override applies to every status,
+    Done included.
+  - A missing or corrupt settings file gives the default order.
+  - "Top Doing task" therefore means the top of the user's sorted Doing column.
 - `/next-task` is added as a user-scope skill.

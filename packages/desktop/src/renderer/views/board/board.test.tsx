@@ -122,3 +122,85 @@ describe('category management', () => {
     await waitFor(() => expect(fake.board.categories.findByName('Gym')).toMatchObject({ abbreviation: 'gym' }));
   });
 });
+
+describe('sorting', () => {
+  const byPriority = [{ field: 'priority', direction: 'asc' }] as const;
+
+  async function setup(sortDone = false) {
+    fake.board.tasks.create({ title: 'low', priority: 'low' });
+    fake.board.tasks.create({ title: 'high', priority: 'high' });
+    fake.board.tasks.create({ title: 'med', priority: 'med' });
+    await fake.api.app.setSettings({ taskSortEnabled: true, taskSortRules: [...byPriority], taskSortDone: sortDone });
+    render(<App api={fake.api} />);
+    await screen.findByRole('article', { name: 'low' });
+  }
+
+  it('shows sorted columns; the Board switch turns sorting off (back to manual order) and on', async () => {
+    await setup();
+    await waitFor(() => expect(titlesIn('To do')).toEqual(['high', 'med', 'low']));
+    expect(coreColumn('todo')).toEqual(['low', 'high', 'med']);
+    const toggle = screen.getByRole('switch', { name: 'Sort' });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(toggle);
+    await waitFor(() => expect(titlesIn('To do')).toEqual(['low', 'high', 'med']));
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect((await fake.api.app.getSettings()).taskSortEnabled).toBe(false);
+    await userEvent.click(toggle);
+    await waitFor(() => expect(titlesIn('To do')).toEqual(['high', 'med', 'low']));
+  });
+
+  it('a hand reorder inside a sorted column saves the sorted order, turns sorting off, then moves', async () => {
+    await setup();
+    await waitFor(() => expect(titlesIn('To do')).toEqual(['high', 'med', 'low']));
+    screen.getByRole('article', { name: 'low' }).focus();
+    await userEvent.keyboard('{Alt>}{ArrowUp}{/Alt}');
+    await waitFor(() => expect(coreColumn('todo')).toEqual(['high', 'low', 'med']));
+    expect(titlesIn('To do')).toEqual(['high', 'low', 'med']);
+    expect(screen.getByRole('switch', { name: 'Sort' })).toHaveAttribute('aria-checked', 'false');
+    const saved = await fake.api.app.getSettings();
+    expect(saved).toMatchObject({ taskSortEnabled: false, taskSortRules: [...byPriority] });
+  });
+
+  it('moving a card to another sorted column keeps sorting on; the rules place it', async () => {
+    await setup();
+    const doing = fake.board.tasks.create({ title: 'doing-low', priority: 'low' });
+    fake.external((b) => b.tasks.move(doing.id, 'doing'));
+    await screen.findByRole('article', { name: 'doing-low' });
+    screen.getByRole('article', { name: 'high' }).focus();
+    await userEvent.keyboard('{Alt>}{ArrowRight}{/Alt}');
+    await waitFor(() => expect(titlesIn('Doing')).toEqual(['high', 'doing-low']));
+    expect(coreColumn('doing')).toEqual(['doing-low', 'high']);
+    expect(screen.getByRole('switch', { name: 'Sort' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('Done keeps board order unless "Sort Done too"; reordering an unsorted Done keeps sorting on', async () => {
+    for (const title of ['d-low', 'd-high']) {
+      const x = fake.board.tasks.create({ title, priority: title === 'd-low' ? 'low' : 'high' });
+      fake.board.tasks.complete(x.id);
+    }
+    await setup();
+    await waitFor(() => expect(titlesIn('Done')).toEqual(['d-low', 'd-high']));
+    screen.getByRole('article', { name: 'd-high' }).focus();
+    await userEvent.keyboard('{Alt>}{ArrowUp}{/Alt}');
+    await waitFor(() => expect(coreColumn('done')).toEqual(['d-high', 'd-low']));
+    expect(screen.getByRole('switch', { name: 'Sort' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('with "Sort Done too", Done follows the rules', async () => {
+    for (const title of ['d-low', 'd-high']) {
+      const x = fake.board.tasks.create({ title, priority: title === 'd-low' ? 'low' : 'high' });
+      fake.board.tasks.complete(x.id);
+    }
+    await setup(true);
+    await waitFor(() => expect(titlesIn('Done')).toEqual(['d-high', 'd-low']));
+  });
+
+  it('the switch is disabled without rules', async () => {
+    fake.board.tasks.create({ title: 'a' });
+    render(<App api={fake.api} />);
+    await screen.findByRole('article', { name: 'a' });
+    const toggle = screen.getByRole('switch', { name: 'Sort' });
+    expect(toggle).toBeDisabled();
+    expect(toggle).toHaveAttribute('title', 'Add sort rules in Settings');
+  });
+});

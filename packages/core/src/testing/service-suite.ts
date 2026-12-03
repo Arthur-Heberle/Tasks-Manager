@@ -173,6 +173,20 @@ export function serviceSuite(label: string, make: (now: () => Date) => Services)
         expect(() => s.tasks.move(a!.id, 'todo', -1)).toThrow(/position/);
       });
 
+      it('setColumnOrder saves an order; unlisted tasks follow in their old order', () => {
+        const [a, , c, d] = ['a', 'b', 'c', 'd'].map((title) => s.tasks.create({ title }));
+        const doing = s.tasks.create({ title: 'doing' });
+        s.tasks.move(doing.id, 'doing');
+        const other = s.tasks.create({ title: 'other' });
+        s.tasks.move(other.id, 'doing', 0);
+        s.tasks.setColumnOrder({ todo: [c!.id, a!.id, doing.id, 'missing'], doing: [doing.id] });
+        expect(titles(s.tasks.list({ status: 'todo' }))).toEqual(['c', 'a', 'b', 'd']);
+        expect(s.tasks.list({ status: 'todo' }).map((t) => t.position)).toEqual([0, 1, 2, 3]);
+        expect(s.tasks.get(d!.id)!.updatedAt).toBe(d!.updatedAt);
+        expect(titles(s.tasks.list({ status: 'doing' }))).toEqual(['doing', 'other']);
+        expect(() => s.tasks.setColumnOrder({ later: [] } as never)).toThrow(/Invalid status/);
+      });
+
       it('list orders by status then position', () => {
         const a = s.tasks.create({ title: 'a' });
         s.tasks.create({ title: 'b' });

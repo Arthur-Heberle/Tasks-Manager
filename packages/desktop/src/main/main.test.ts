@@ -66,6 +66,35 @@ describe('settings store', () => {
     expect(() => store.set({ roadmapAutoScale: 'yes' as never })).toThrow(/roadmapAutoScale/);
   });
 
+  it('saves sort rules (copied, extra keys dropped) and rejects invalid ones', () => {
+    const file = join(dir, 'settings.json');
+    const store = createSettingsStore(file);
+    expect(store.get()).toMatchObject({ taskSortEnabled: false, taskSortRules: [], taskSortDone: false });
+    const rules = [
+      { field: 'priority', direction: 'asc', extra: 1 },
+      { field: 'dueAt', direction: 'desc' },
+    ] as never;
+    store.set({ taskSortEnabled: true, taskSortRules: rules, taskSortDone: true });
+    const saved = createSettingsStore(file).get();
+    expect(saved).toMatchObject({ taskSortEnabled: true, taskSortDone: true });
+    expect(saved.taskSortRules).toEqual([
+      { field: 'priority', direction: 'asc' },
+      { field: 'dueAt', direction: 'desc' },
+    ]);
+    store.get().taskSortRules[0]!.direction = 'desc';
+    expect(store.get().taskSortRules[0]!.direction).toBe('asc');
+    expect(() => store.set({ taskSortRules: [{ field: 'category', direction: 'asc' }] as never })).toThrow(/taskSortRules/);
+    expect(() =>
+      store.set({
+        taskSortRules: [
+          { field: 'title', direction: 'asc' },
+          { field: 'title', direction: 'desc' },
+        ],
+      }),
+    ).toThrow(/taskSortRules/);
+    expect(() => store.set({ taskSortEnabled: 'on' as never })).toThrow(/taskSortEnabled/);
+  });
+
   it('ignores a corrupt file and invalid keys in it', () => {
     const file = join(dir, 'settings.json');
     writeFileSync(file, '{not json');

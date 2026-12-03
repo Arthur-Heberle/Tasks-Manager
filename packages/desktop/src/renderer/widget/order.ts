@@ -1,4 +1,6 @@
+import { compareByRules, type SortContext, type TaskSort } from '@taskboard/core/sort';
 import type { Task, TaskStatus } from '../../shared/api.js';
+import { isSorted } from '../views/shared/sorting.js';
 
 export interface WidgetSection {
   status: TaskStatus;
@@ -28,12 +30,16 @@ export function compareDone(a: Task, b: Task): number {
 /**
  * The widget's list: non-archived tasks of every category, grouped Doing → To do → Done.
  * Done tasks always stay (until auto-archive), at the bottom, newest first; the other sections use
- * `compareForWidget`. Empty sections are left out.
+ * `compareForWidget`. With a sort on (Settings), sorted sections follow its rules instead (Done only
+ * with "Sort Done too"). Empty sections are left out.
  */
-export function widgetSections(tasks: readonly Task[]): WidgetSection[] {
+export function widgetSections(tasks: readonly Task[], sort: TaskSort | null = null, ctx?: SortContext): WidgetSection[] {
   const mine = tasks.filter((t) => !t.archivedAt);
+  const byRules = sort && ctx ? compareByRules(sort.rules, ctx) : null;
   return WIDGET_STATUSES.map((status) => ({
     status,
-    tasks: mine.filter((t) => t.status === status).sort(status === 'done' ? compareDone : compareForWidget),
+    tasks: mine
+      .filter((t) => t.status === status)
+      .sort(byRules && isSorted(sort, status) ? byRules : status === 'done' ? compareDone : compareForWidget),
   })).filter((s) => s.tasks.length > 0);
 }

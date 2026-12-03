@@ -52,6 +52,13 @@ Typed in `packages/desktop/src/shared/api.ts`.
 - Desktop-mode settings key: `widgetMode`: `'on-desktop' | 'always-on-top'` (default `'on-desktop'`).
   Changing it re-creates the widget window in the new mode.
 - `onDataChanged` also fires when `visiblePriorities` changes, so the widget follows it.
+- Sort settings keys (v1.4.0):
+  - `taskSortEnabled` (default false);
+  - `taskSortRules` (`{ field, direction }[]`, validated by core's `isSortRules`, default `[]`);
+  - `taskSortDone` (default false).
+
+  `onDataChanged` fires when any of them changes. The MCP server reads them from the same `settings.json`.
+- `tasks.setColumnOrder(columns)`: saves several columns' order in one transaction (see [board-ui](board-ui.md)).
 - Transport: the preload exposes a raw `window.taskboard.call(method, args)` that resolves to
   `{ ok, value | error }`, and the renderer wraps it into `window.api`. Failed calls reject with an
   `ApiError` that keeps the domain error's `name` and `code` (contextBridge would drop them).

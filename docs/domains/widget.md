@@ -56,6 +56,8 @@ Setting `widgetMode` (see [desktop-shell](desktop-shell.md)):
 - Rows: checkbox, title, priority label (if in `visiblePriorities`), due day (red when overdue), short category label (session 4).
 - Sections Doing, To do, Done; inside Doing and To do, soonest due first and tasks without a due date
   last, in board order. (Later: Done is always shown, most recently completed first.)
+- v1.4.0: with sorting on (Settings), Doing and To do follow the sort rules instead. Done follows them only with
+  "Sort Done too". Main sends `onDataChanged` when a sort setting changes, so the widget re-reads it.
 - A quick-add input at the bottom adds to Tasks / To do.
 - Resizable; default about 280×360 at the top-right of the primary screen. Size, position and on/off
   are remembered. Closing it (its ✕, Alt+F4 or the tray) turns the widget off.

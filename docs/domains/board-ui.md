@@ -29,7 +29,7 @@ the shared `useTaskData()` hook and the shared `TaskCard`, drawer and filter com
 
 ## Acceptance criteria
 - A task created by Claude via MCP appears within about 2 s without a manual refresh.
-- Drag & drop order survives an app restart.
+- Drag & drop order survives an app restart (with sorting off; see Sorting below).
 - Usable with keyboard (quick-add focus, Enter to save, Esc to close drawer).
 
 ## Decisions (session 2)
@@ -57,3 +57,21 @@ the shared `useTaskData()` hook and the shared `TaskCard`, drawer and filter com
 - **Drag & drop with filters on:** the drop is anchored to the neighbouring visible card
   (`board/position.ts`), so hidden tasks keep their relative order.
 - **Language:** English, all strings in `renderer/app/strings.ts`.
+
+## Sorting (v1.4.0)
+- **Settings → Sort tasks** edits the rules. Each row has a field, a direction button, ↑, ↓ and ×, and there is an
+  "Add rule" button. A field can be used once, and adding the first rule switches sorting on. Settings also has the
+  on/off checkbox and **Sort Done too**. The rules are in [tasks](tasks.md).
+- **Board toolbar:** a **Sort** switch, the same setting as in Settings. It is disabled, with the tooltip
+  "Add sort rules in Settings", when there are no rules. Switching it off goes back to the manual order and keeps
+  the rules.
+- With sorting on, To do and Doing follow the rules. Done follows them only with "Sort Done too", and otherwise keeps
+  its manual order.
+- **Reordering a card by hand inside a sorted column** (drag, or Alt+↑/↓):
+  1. The sorted order of every sorted column (ignoring filters) is saved as the manual order
+     (`tasks.setColumnOrder`).
+  2. Sorting turns **off**, with no toast.
+  3. The move is applied.
+- **Moving a card to another sorted column** keeps sorting on. The card goes to the bottom of the manual order, and
+  the rules place it.
+- The Archive view is never sorted: newest archived first.

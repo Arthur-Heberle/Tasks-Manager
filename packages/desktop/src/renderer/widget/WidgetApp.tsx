@@ -12,6 +12,7 @@ import { Checkbox } from '../views/shared/Checkbox.js';
 import { formatDay, isOverdue } from '../views/shared/dates.js';
 import { Icon } from '../views/shared/Icon.js';
 import { Popover } from '../views/shared/Popover.js';
+import { activeSort, sortContext } from '../views/shared/sorting.js';
 import { TaskDataProvider, useTaskData } from '../views/useTaskData.js';
 import { widgetSections } from './order.js';
 
@@ -68,15 +69,21 @@ function Widget({
   clearError: () => void;
   onError: (e: Error) => void;
 }) {
-  const { tasks, defaultCategory, categoryById, subtaskCounts, status, actions } = useTaskData();
+  const { tasks, defaultCategory, categoryById, subtaskCounts, milestones, status, actions } = useTaskData();
   const { settings, update } = useWidgetSettings(api, onError);
   const [showOpacity, setShowOpacity] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const [title, setTitle] = useState('');
+  const { taskSortEnabled, taskSortRules, taskSortDone } = settings;
   const sections = useMemo(
-    () => widgetSections(tasks),
-    [tasks],
+    () =>
+      widgetSections(
+        tasks,
+        activeSort({ taskSortEnabled, taskSortRules, taskSortDone }),
+        sortContext(milestones, subtaskCounts),
+      ),
+    [tasks, taskSortEnabled, taskSortRules, taskSortDone, milestones, subtaskCounts],
   );
 
   // Quick-add always goes to the default "Tasks" category, To do.

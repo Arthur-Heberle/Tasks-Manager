@@ -1,7 +1,7 @@
 {
   "name": "@taskboard/desktop",
   "productName": "TaskBoard",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "TaskBoard: a Kanban board for your tasks, with a desktop widget and Claude Code integration.",
   "author": "Arthur Heberle",
   "homepage": "https://github.com/Arthur-Heberle/Tasks-Manager",

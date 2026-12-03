@@ -25,6 +25,11 @@ while the desktop app is closed.
 - **Categories**: a permanent main category **Tasks** plus Study, Work, Personal… (user-defined,
   with colors and an editable short label like `sdy`, shown on cards when the full name doesn't fit) and multi-select filter
   chips. Deleting a category moves its tasks to **Tasks**.
+- **Sorting**: Settings → Sort tasks holds several sort rules at once (priority, due date, title, created, updated,
+  reminder, milestone, subtask progress; rule 1 first, later rules break ties, empty values last). A Sort switch
+  on the Board tab turns it on and off. It applies to the board, the widget and Claude's `list_tasks` (Done only
+  with "Sort Done too"; the Archive is never sorted). Reordering a card by hand saves the sorted order and turns
+  sorting off.
 - **Mark as done** with a square checkbox with rounded corners on every task.
 - **Task details**: title, description (markdown), priority, due date, reminder, and a notes history
   (written by the user or by Claude). Notes also open in a flyout that slides out of the card.

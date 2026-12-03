@@ -95,6 +95,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     'tasks.deleteMany': (ids) => board.tasks.deleteMany(ids),
     'tasks.restoreMany': (ids) => board.tasks.restoreMany(ids),
     'tasks.shiftDates': (input, days) => board.tasks.shiftDates(input, days),
+    'tasks.setColumnOrder': (columns) => board.tasks.setColumnOrder(columns),
 
     'milestones.create': (input) => board.milestones.create(input),
     'milestones.update': (id, patch) => board.milestones.update(id, patch),

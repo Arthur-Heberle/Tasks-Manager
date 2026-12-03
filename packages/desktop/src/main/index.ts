@@ -116,6 +116,14 @@ function applySettings(next: Settings, previous: Settings): void {
   if (next.autoArchiveDays !== previous.autoArchiveDays) runAutoArchive(next.autoArchiveDays);
   // How tasks look in other windows (e.g. priority labels) follows these settings.
   if (next.visiblePriorities.join() !== previous.visiblePriorities.join()) watch?.notify();
+  // So is the task order (sort rules).
+  if (
+    next.taskSortEnabled !== previous.taskSortEnabled ||
+    next.taskSortDone !== previous.taskSortDone ||
+    JSON.stringify(next.taskSortRules) !== JSON.stringify(previous.taskSortRules)
+  ) {
+    watch?.notify();
+  }
   if (next.widgetEnabled) widget.open(next.widgetOpacity, next.widgetMode);
   else widget.close();
   if (next.widgetOpacity !== previous.widgetOpacity) widget.setOpacity(next.widgetOpacity);

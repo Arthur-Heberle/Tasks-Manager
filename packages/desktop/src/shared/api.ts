@@ -13,6 +13,7 @@ import type {
   NoteAuthor,
   Priority,
   ShiftDatesInput,
+  SortRule,
   Subtask,
   SubtaskCount,
   Task,
@@ -25,7 +26,7 @@ import type {
 } from '@taskboard/core';
 import { DEFAULT_HOTKEY } from './hotkey.js';
 
-export type { Category, Milestone, Note, NoteAuthor, Priority, Subtask, SubtaskCount, Task, TaskStatus };
+export type { Category, Milestone, Note, NoteAuthor, Priority, SortRule, Subtask, SubtaskCount, Task, TaskStatus };
 
 /** Everything a view needs in one round trip. */
 export interface Snapshot {
@@ -96,6 +97,12 @@ export interface Settings {
   roadmapScale: Record<RoadmapLayout, number>;
   /** Zooming out below 50% / in past 200% switches the Roadmap time scale (Day / Week / Month). */
   roadmapAutoScale: boolean;
+  /** Board, widget and MCP `list_tasks` follow `taskSortRules` (only when there is at least one rule). */
+  taskSortEnabled: boolean;
+  /** Sort rules, in priority order (rule 1 decides first). Kept while sorting is off. */
+  taskSortRules: SortRule[];
+  /** Done is sorted by the rules too (otherwise it keeps today's order). */
+  taskSortDone: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -115,6 +122,9 @@ export const DEFAULT_SETTINGS: Settings = {
   roadmapLayout: 'horizontal',
   roadmapScale: { horizontal: 1, vertical: 1 },
   roadmapAutoScale: true,
+  taskSortEnabled: false,
+  taskSortRules: [],
+  taskSortDone: false,
 };
 
 export const WIDGET_OPACITY_MIN = 0.4;
@@ -150,6 +160,8 @@ export interface ApiMethods {
   'tasks.restoreMany': (ids: string[]) => Task[];
   /** Moves due dates / milestone dates by whole days; a milestone follows a linked task that passes it. */
   'tasks.shiftDates': (input: ShiftDatesInput, days: number) => { tasks: Task[]; milestones: Milestone[] };
+  /** Saves these columns' order in one transaction (listed ids first, the rest keep their order). */
+  'tasks.setColumnOrder': (columns: Partial<Record<TaskStatus, string[]>>) => void;
 
   'milestones.create': (input: CreateMilestoneInput) => Milestone;
   'milestones.update': (id: string, patch: UpdateMilestonePatch) => Milestone;
@@ -224,6 +236,7 @@ export const MUTATING_METHODS: ReadonlySet<ApiMethod> = new Set<ApiMethod>([
   'tasks.deleteMany',
   'tasks.restoreMany',
   'tasks.shiftDates',
+  'tasks.setColumnOrder',
   'milestones.create',
   'milestones.update',
   'milestones.delete',
