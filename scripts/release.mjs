@@ -15,7 +15,7 @@ const { version } = JSON.parse(readFileSync('packages/desktop/package.json', 'ut
 const tag = `v${version}`;
 
 if (out('git status --porcelain')) fail('commit your changes first.');
-run('git fetch --quiet origin');
+run('git fetch --quiet --tags origin');
 if (out('git rev-parse HEAD') !== out('git rev-parse @{u}')) fail('push your commits first.');
 try {
   out('gh auth status');
@@ -27,6 +27,19 @@ try {
   fail(`${tag} already exists. Bump "version" in packages/desktop/package.json.`);
 } catch (e) {
   if (e.status === undefined) throw e; // a real error, not "release not found"
+}
+
+// The version before this one must have been released too, or it was bumped and then skipped
+// (1.2.0 was never published: v1.1.0 went straight to v1.3.0). Versions before 1.1.0 had no releases.
+const versionAt = (sha) =>
+  JSON.parse(out(`git show ${sha}:packages/desktop/package.json`)).version;
+const previous = out('git log --format=%H -- packages/desktop/package.json')
+  .split('\n')
+  .map(versionAt)
+  .find((v) => v !== version);
+const [major, minor] = (previous ?? '0.0.0').split('.').map(Number);
+if (previous && (major > 1 || (major === 1 && minor >= 1)) && !out(`git tag -l v${previous}`)) {
+  fail(`v${previous} was never released. Release it first, or set "version" back to ${previous}.`);
 }
 
 run('npm run dist:desktop');
