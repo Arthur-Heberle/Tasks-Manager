@@ -67,7 +67,8 @@ while the desktop app is closed.
 ## Install
 
 `npm run dist:desktop` builds `packages/desktop/release/TaskBoard-Setup-<version>.exe`, a one-click, per-user
-installer with no admin prompt. It installs to `%LOCALAPPDATA%\Programs\taskboard` and includes the MCP server.
+installer with no admin prompt. It installs to `%LOCALAPPDATA%\Programs\taskboard` and includes the MCP server
+(`resources\mcp\mcp.mjs`). It must stay outside `app.asar`: a running server would lock the asar and updates would fail.
 See [docs/domains/mcp.md](docs/domains/mcp.md) for how to register it in Claude Code or other agents.
 Uninstalling removes the app **and** `%APPDATA%\TaskBoard` (your tasks). Export them first if you want to keep them.
 Linux: `npm run dist:desktop:linux` (on Linux/WSL) builds the AppImage and .deb. After `npm run release`,

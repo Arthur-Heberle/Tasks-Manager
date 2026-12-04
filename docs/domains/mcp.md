@@ -64,11 +64,26 @@ How it is enforced:
 ## Registration (once, user scope)
 
 ### Installed app (session 4, recommended)
-The installer ships the server inside the app (`out/main/mcp.js`, bundled from this package). It runs as plain Node
+The installer ships the server with the app (`resources\mcp\mcp.mjs`, bundled from this package). It runs as plain Node
 with TaskBoard's own executable, so **no Node.js install is needed**:
 - command: `%LOCALAPPDATA%\Programs\taskboard\TaskBoard.exe`
-- args: `%LOCALAPPDATA%\Programs\taskboard\resources\app.asar\out\main\mcp.js`
+- args: `%LOCALAPPDATA%\Programs\taskboard\resources\mcp\mcp.mjs`
 - env: `ELECTRON_RUN_AS_NODE=1`
+
+It lives **outside `app.asar`** on purpose: agents keep the server running, and a process that loaded anything from
+`app.asar` keeps that file locked, so a Windows update fails with *"Failed to uninstall old application files: 2"*.
+`packages/desktop/electron.vite.mcp.config.ts` builds it into `out/mcp` (everything bundled, plus its own copy of
+`better-sqlite3` with the one native prebuild); electron-builder ships that as `extraResources` → `resources/mcp/`. A
+build guard fails if the bundle imports anything else. `npm run check:mcp` (run by `npm run release` and CI) starts
+the packaged server, calls its tools and, on Windows, checks that every file of the app can be renamed while it runs.
+
+**Updating from 1.5.0 or earlier.** Up to 1.5.0 the server was `resources\app.asar\out\main\mcp.js`. That path is now
+a stub that prints the new path and exits. To update:
+1. Close every Claude Code / Claude Desktop / other agent session that uses TaskBoard (or end the `TaskBoard.exe`
+   processes that run `mcp.js`). The 1.5.0 updater can't replace the app while one of them runs.
+2. Update (in-app restart or the installer).
+3. Register again: `claude mcp remove --scope user taskboard`, then the `claude mcp add` command below (other agents:
+   change the path in their config).
 
 It speaks standard MCP over stdio, so any MCP client can use it. The installer doesn't edit any agent config.
 Register it yourself with one of the configs below, replacing `<you>` with your Windows user folder name
@@ -76,7 +91,7 @@ Register it yourself with one of the configs below, replacing `<you>` with your 
 
 Claude Code:
 ```
-claude mcp add --scope user taskboard -e ELECTRON_RUN_AS_NODE=1 -- "C:\Users\<you>\AppData\Local\Programs\taskboard\TaskBoard.exe" "C:\Users\<you>\AppData\Local\Programs\taskboard\resources\app.asar\out\main\mcp.js"
+claude mcp add --scope user taskboard -e ELECTRON_RUN_AS_NODE=1 -- "C:\Users\<you>\AppData\Local\Programs\taskboard\TaskBoard.exe" "C:\Users\<you>\AppData\Local\Programs\taskboard\resources\mcp\mcp.mjs"
 ```
 
 Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`), Cursor (`~/.cursor/mcp.json`) and
@@ -86,7 +101,7 @@ Gemini CLI (`~/.gemini/settings.json`) use the same `mcpServers` shape:
   "mcpServers": {
     "taskboard": {
       "command": "C:\\Users\\<you>\\AppData\\Local\\Programs\\taskboard\\TaskBoard.exe",
-      "args": ["C:\\Users\\<you>\\AppData\\Local\\Programs\\taskboard\\resources\\app.asar\\out\\main\\mcp.js"],
+      "args": ["C:\\Users\\<you>\\AppData\\Local\\Programs\\taskboard\\resources\\mcp\\mcp.mjs"],
       "env": { "ELECTRON_RUN_AS_NODE": "1" }
     }
   }
@@ -100,7 +115,7 @@ VS Code (GitHub Copilot agent mode, `mcp.json`):
     "taskboard": {
       "type": "stdio",
       "command": "C:\\Users\\<you>\\AppData\\Local\\Programs\\taskboard\\TaskBoard.exe",
-      "args": ["C:\\Users\\<you>\\AppData\\Local\\Programs\\taskboard\\resources\\app.asar\\out\\main\\mcp.js"],
+      "args": ["C:\\Users\\<you>\\AppData\\Local\\Programs\\taskboard\\resources\\mcp\\mcp.mjs"],
       "env": { "ELECTRON_RUN_AS_NODE": "1" }
     }
   }
@@ -111,21 +126,21 @@ Codex CLI (`~/.codex/config.toml`):
 ```toml
 [mcp_servers.taskboard]
 command = 'C:\Users\<you>\AppData\Local\Programs\taskboard\TaskBoard.exe'
-args = ['C:\Users\<you>\AppData\Local\Programs\taskboard\resources\app.asar\out\main\mcp.js']
+args = ['C:\Users\<you>\AppData\Local\Programs\taskboard\resources\mcp\mcp.mjs']
 env = { ELECTRON_RUN_AS_NODE = "1" }
 ```
 
 #### Linux
 Same server, run by the Linux app's own executable (`ELECTRON_RUN_AS_NODE=1`). It uses `~/TaskBoard/tasks.db`.
-- **.deb** (Ubuntu, Mint): command `/opt/TaskBoard/taskboard`, args `/opt/TaskBoard/resources/app.asar/out/main/mcp.js`.
+- **.deb** (Ubuntu, Mint): command `/opt/TaskBoard/taskboard`, args `/opt/TaskBoard/resources/mcp/mcp.mjs`.
   ```bash
-  claude mcp add --scope user taskboard -e ELECTRON_RUN_AS_NODE=1 -- /opt/TaskBoard/taskboard /opt/TaskBoard/resources/app.asar/out/main/mcp.js
+  claude mcp add --scope user taskboard -e ELECTRON_RUN_AS_NODE=1 -- /opt/TaskBoard/taskboard /opt/TaskBoard/resources/mcp/mcp.mjs
   ```
 - **AppImage** (Arch, any distro): its files are mounted at a new path on every run, so extract it once to a fixed
   folder and register that copy (re-extract after an update):
   ```bash
   cd ~/Applications && ./TaskBoard-<version>.AppImage --appimage-extract && rm -rf taskboard-app && mv squashfs-root taskboard-app
-  claude mcp add --scope user taskboard -e ELECTRON_RUN_AS_NODE=1 -- ~/Applications/taskboard-app/taskboard ~/Applications/taskboard-app/resources/app.asar/out/main/mcp.js
+  claude mcp add --scope user taskboard -e ELECTRON_RUN_AS_NODE=1 -- ~/Applications/taskboard-app/taskboard ~/Applications/taskboard-app/resources/mcp/mcp.mjs
   ```
 The JSON/TOML configs above work the same with these paths.
 

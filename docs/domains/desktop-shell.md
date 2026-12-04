@@ -92,8 +92,14 @@ in main on startup, then every hour, and whenever settings change. It only runs 
   files are `asarUnpack`ed.
 - `resources/*.png` ship as `extraResources` (`process.resourcesPath`). `win.icon` is `resources/icon.png`
   (256×256; electron-builder makes the `.ico`).
-- Second main entry, `out/main/mcp.js`: the MCP server, run as `ELECTRON_RUN_AS_NODE=1 TaskBoard.exe …\mcp.js`
-  (see [mcp](mcp.md)).
+- MCP server: built on its own by `electron.vite.mcp.config.ts` (`build` / `dist` run both electron-vite configs)
+  into `out/mcp` (`mcp.mjs` + its own `node_modules/better-sqlite3` with one prebuild). It is kept out of the asar
+  (`!out/mcp/**`, repeated in `win.files` / `linux.files`, which otherwise bring back the default patterns) and shipped
+  as `extraResources` → `resources/mcp/`. Run as `ELECTRON_RUN_AS_NODE=1 TaskBoard.exe …\resources\mcp\mcp.mjs`.
+  It must never load anything from `app.asar`: a running server would lock it and Windows updates would fail
+  (see [mcp](mcp.md)). `npm run check:mcp` verifies it on the packaged build.
+- Second main entry, `out/main/mcp.js` (`src/main/mcp-legacy.ts`): the MCP path up to 1.5.0, now a stub that prints
+  the new path and exits.
 - `deleteAppDataOnUninstall: true`: uninstall removes `%APPDATA%\TaskBoard`. Updates and reinstalls pass
   `--updated` and keep it.
 - Electron `userData` is `%APPDATA%\TaskBoard` for the installed app (`productName`); on Linux it's
