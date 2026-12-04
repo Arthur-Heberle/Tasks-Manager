@@ -1,3 +1,24 @@
+<div align="center">
+
+<pre>
+████████╗ █████╗ ███████╗██╗  ██╗██████╗  ██████╗  █████╗ ██████╗ ██████╗
+╚══██╔══╝██╔══██╗██╔════╝██║ ██╔╝██╔══██╗██╔═══██╗██╔══██╗██╔══██╗██╔══██╗
+   ██║   ███████║███████╗█████╔╝ ██████╔╝██║   ██║███████║██████╔╝██║  ██║
+   ██║   ██╔══██║╚════██║██╔═██╗ ██╔══██╗██║   ██║██╔══██║██╔══██╗██║  ██║
+   ██║   ██║  ██║███████║██║  ██╗██████╔╝╚██████╔╝██║  ██║██║  ██║██████╔╝
+   ╚═╝   ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝╚═════╝
+
+        [ To do ]  ──▶  [ Doing ]  ──▶  [ Done ✓ ]
+</pre>
+
+[![Release](https://img.shields.io/github/v/release/Arthur-Heberle/Tasks-Manager?label=release)](https://github.com/Arthur-Heberle/Tasks-Manager/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Arthur-Heberle/Tasks-Manager/total)](https://github.com/Arthur-Heberle/Tasks-Manager/releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/Arthur-Heberle/Tasks-Manager/build.yml?label=build)](https://github.com/Arthur-Heberle/Tasks-Manager/actions/workflows/build.yml)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0078D6)
+[![MCP](https://img.shields.io/badge/MCP-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Copilot%20%C2%B7%20OpenCode-8A2BE2)](#connect-an-ai-agent)
+
+</div>
+
 # TaskBoard
 
 A Kanban board for your tasks on Windows and Linux. It lives in the tray, has a desktop widget, and lets your AI agent
