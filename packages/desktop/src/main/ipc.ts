@@ -1,4 +1,4 @@
-import type { TaskBoard } from '@taskboard/core';
+import { defaultDueAt, type TaskBoard } from '@taskboard/core';
 import {
   API_METHODS,
   MUTATING_METHODS,
@@ -80,7 +80,11 @@ export function createHandlers(deps: IpcDeps): Handlers {
   return {
     'data.snapshot': () => snapshot(board),
 
-    'tasks.create': (input) => board.tasks.create(input),
+    // No due date given (undefined, not null): the "Default due date" setting decides.
+    'tasks.create': (input) =>
+      board.tasks.create(
+        input.dueAt === undefined ? { ...input, dueAt: defaultDueAt(settings.get().defaultDueDays, new Date()) } : input,
+      ),
     'tasks.get': (id) => board.tasks.get(id),
     'tasks.update': (id, patch) => board.tasks.update(id, patch),
     'tasks.move': (id, status, position) => board.tasks.move(id, status, position),

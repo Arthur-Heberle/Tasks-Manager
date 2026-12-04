@@ -112,3 +112,33 @@ describe('sort rules in settings', () => {
     await waitFor(async () => expect((await fake.api.app.getSettings()).taskSortEnabled).toBe(false));
   });
 });
+
+describe('default due date in settings', () => {
+  it('is on with 1 day by default; changes the days, turns it off (None) and back on', async () => {
+    await openSettings();
+    const box = await screen.findByRole('checkbox', { name: 'Give new tasks a due date' });
+    const days = screen.getByRole('spinbutton', { name: 'days after creation, at 09:00' });
+    expect(box).toBeChecked();
+    expect(days).toHaveValue(1);
+
+    await userEvent.clear(days);
+    await userEvent.type(days, '3{Enter}');
+    await waitFor(async () => expect((await fake.api.app.getSettings()).defaultDueDays).toBe(3));
+
+    await userEvent.click(box);
+    await waitFor(async () => expect((await fake.api.app.getSettings()).defaultDueDays).toBeNull());
+    expect(days).toBeDisabled();
+
+    await userEvent.click(box);
+    await waitFor(async () => expect((await fake.api.app.getSettings()).defaultDueDays).toBe(3));
+  });
+
+  it('an invalid number is not saved and goes back to the saved one', async () => {
+    await openSettings();
+    const days = await screen.findByRole('spinbutton', { name: 'days after creation, at 09:00' });
+    await userEvent.clear(days);
+    await userEvent.type(days, '400{Enter}');
+    expect(days).toHaveValue(1);
+    expect((await fake.api.app.getSettings()).defaultDueDays).toBe(1);
+  });
+});

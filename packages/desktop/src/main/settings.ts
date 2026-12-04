@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { isSortRules, type Priority, type SortRule } from '@taskboard/core';
+import { isDefaultDueDays, isSortRules, type Priority, type SortRule } from '@taskboard/core';
 import {
   DEFAULT_SETTINGS,
   ROADMAP_LAYOUTS,
@@ -87,6 +87,8 @@ function isValid(key: keyof Settings, value: unknown): boolean {
       return typeof value === 'string' && value.length > 0 && value.length <= 64;
     case 'autoArchiveDays':
       return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 365;
+    case 'defaultDueDays':
+      return isDefaultDueDays(value);
     case 'visiblePriorities':
       return Array.isArray(value) && value.every((p) => (PRIORITIES as readonly unknown[]).includes(p));
     case 'hotkey':

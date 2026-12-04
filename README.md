@@ -44,7 +44,7 @@ Build it yourself on Linux (Node.js 24+): `npm install && npm run dist:desktop:l
 
 ## Use
 
-- `Ctrl+Alt+Space` shows/hides the window (see the Wayland note above), `Ctrl+N` adds a task.
+- `Ctrl+Alt+Space` shows/hides the window (see the Wayland note above), `Ctrl+N` creates a task and opens it in the side panel (so does the "+" in the add-task field).
 - Closing the window keeps it in the tray. Tray → **Quit** exits.
 - Theme, hotkey, auto-archive and widget mode are in **Settings** (top bar). Settings → **App** also has the tray's
   options (widget on/off, start at login, **Quit**), for Linux desktops without a tray.

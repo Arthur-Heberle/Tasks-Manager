@@ -78,6 +78,7 @@ export function SettingsPopover({ anchor, onClose }: { anchor: HTMLElement; onCl
             {t.settings.days}
           </label>
         </fieldset>
+        <DefaultDueField />
         <HotkeyField />
         <fieldset>
           <legend>{t.settings.widgetMode}</legend>
@@ -123,6 +124,61 @@ export function SettingsPopover({ anchor, onClose }: { anchor: HTMLElement; onCl
         <AppField />
       </div>
     </Popover>
+  );
+}
+
+/**
+ * Due date given to a task created without one: none, or N days after creation at 09:00 (0 = same day).
+ * Unticking keeps the number typed, so ticking again brings it back.
+ */
+function DefaultDueField() {
+  const { settings, update } = useSettings();
+  const on = settings.defaultDueDays !== null;
+  const [days, setDays] = useState(String(settings.defaultDueDays ?? 1));
+  useEffect(() => {
+    if (settings.defaultDueDays !== null) setDays(String(settings.defaultDueDays));
+  }, [settings.defaultDueDays]);
+
+  const parsed = (value: string) => {
+    const n = Number(value);
+    return value.trim() !== '' && Number.isInteger(n) && n >= 0 && n <= 365 ? n : null;
+  };
+  const saveDays = () => {
+    const n = parsed(days);
+    if (n === null) setDays(String(settings.defaultDueDays ?? 1));
+    else if (n !== settings.defaultDueDays) void update({ defaultDueDays: n });
+  };
+
+  return (
+    <fieldset>
+      <legend>{t.settings.defaultDue}</legend>
+      <div className="settings__due">
+        <label className="settings__check">
+          <input
+            type="checkbox"
+            checked={on}
+            onChange={(e) => void update({ defaultDueDays: e.target.checked ? (parsed(days) ?? 1) : null })}
+          />
+          {t.settings.defaultDueOn}
+        </label>
+        <label className="settings__days">
+          <input
+            className="input"
+            type="number"
+            min={0}
+            max={365}
+            value={days}
+            disabled={!on}
+            aria-label={t.settings.defaultDueDays}
+            onChange={(e) => setDays(e.target.value)}
+            onBlur={saveDays}
+            onKeyDown={(e) => e.key === 'Enter' && saveDays()}
+          />
+          {t.settings.defaultDueDays}
+        </label>
+        <p className="muted settings__hint">{t.settings.defaultDueHint}</p>
+      </div>
+    </fieldset>
   );
 }
 

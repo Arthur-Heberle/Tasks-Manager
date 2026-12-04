@@ -1,4 +1,5 @@
 # Tasks-Manager
+- Read @RULES.md to know the rules before anything.
 
 A personal desktop app (Windows and Linux) for managing tasks and TODOs (study, work, personal…) on a
 Kanban board. It stays in the background and can be fully closed whenever you want.
@@ -35,7 +36,10 @@ while the desktop app is closed.
   (written by the user or by Claude). Notes also open in a flyout that slides out of the card.
 - **Subtasks**: a checklist inside each task (title, done, one optional note). Cards and the widget show a
   `2/5` counter. Ticking the last subtask completes the task; unticking one on a done task moves it to Doing.
-- **Search**, quick-add (`Ctrl+N`) and full keyboard use.
+- **Search**, quick-add and full keyboard use. The "+" in the Board's add-task field (or `Ctrl+N` / `N`) creates the task
+  and opens it in the side panel to fill in the details.
+- **Default due date**: a task created without a due date (Board, widget, Claude's `create_task`) is due the next day
+  at 09:00. Settings → Default due date changes it: none, or N days after creation.
 - **Archive**: deleting archives a task (with Undo). Done tasks are auto-archived after N days
   (default 7). The Archive view restores or deletes permanently. JSON export of everything.
 - **Theme** follows Windows, with a Light / Dark override.

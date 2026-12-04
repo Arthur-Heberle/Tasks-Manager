@@ -33,19 +33,60 @@ describe('positionForDrop (filtered columns)', () => {
 });
 
 describe('quick-add', () => {
-  it('Enter adds to the bottom of To do and keeps focus; Ctrl+N focuses it', async () => {
+  it('Enter adds to the bottom of To do and keeps focus, without opening the side panel', async () => {
     fake.board.tasks.create({ title: 'existing' });
     render(<App api={fake.api} />);
     await screen.findByRole('article', { name: 'existing' });
-    await userEvent.click(document.body);
-    await userEvent.keyboard('{Control>}n{/Control}');
     const input = screen.getByRole('textbox', { name: 'Add a task…' });
-    expect(input).toHaveFocus();
     await userEvent.type(input, 'first{Enter}');
     await userEvent.type(input, 'second{Enter}');
     await waitFor(() => expect(titlesIn('To do')).toEqual(['existing', 'first', 'second']));
     expect(input).toHaveFocus();
     expect(input).toHaveValue('');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('new tasks get the default due date: the next day at 09:00 local', async () => {
+    render(<App api={fake.api} />);
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Add a task…' }), 'dated{Enter}');
+    await waitFor(() => expect(fake.board.tasks.list()).toHaveLength(1));
+    const now = new Date();
+    const tomorrow9 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9).toISOString();
+    expect(fake.board.tasks.list()[0]!.dueAt).toBe(tomorrow9);
+  });
+
+  it('with the default due date set to None, new tasks have no due date', async () => {
+    await fake.api.app.setSettings({ defaultDueDays: null });
+    render(<App api={fake.api} />);
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Add a task…' }), 'undated{Enter}');
+    await waitFor(() => expect(fake.board.tasks.list()).toHaveLength(1));
+    expect(fake.board.tasks.list()[0]!.dueAt).toBeNull();
+  });
+
+  it('"+" creates the typed task in the chosen category and opens it in the side panel', async () => {
+    render(<App api={fake.api} />);
+    const input = await screen.findByRole('textbox', { name: 'Add a task…' });
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Category' }), 'Study');
+    await userEvent.type(input, 'Essay');
+    await userEvent.click(screen.getByRole('button', { name: 'New task with details' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Essay' });
+    expect(within(drawer).getByRole('textbox', { name: 'Title' })).toHaveValue('Essay');
+    expect(input).toHaveValue('');
+    const [task] = fake.board.tasks.list();
+    expect(task).toMatchObject({ title: 'Essay', status: 'todo', categoryId: fake.board.categories.findByName('Study')!.id });
+    expect(task!.dueAt).not.toBeNull();
+  });
+
+  it('Ctrl+N with an empty field makes "New task" and opens it with the title selected', async () => {
+    render(<App api={fake.api} />);
+    await screen.findByRole('textbox', { name: 'Add a task…' });
+    await userEvent.click(document.body);
+    await userEvent.keyboard('{Control>}n{/Control}');
+    const drawer = await screen.findByRole('dialog', { name: 'New task' });
+    const title = within(drawer).getByRole('textbox', { name: 'Title' }) as HTMLTextAreaElement;
+    expect(title).toHaveFocus();
+    expect([title.selectionStart, title.selectionEnd]).toEqual([0, 'New task'.length]);
+    expect(fake.board.tasks.list().map((x) => x.title)).toEqual(['New task']);
   });
 
   it('pre-selects the category of the single selected chip, else Tasks', async () => {

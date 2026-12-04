@@ -257,4 +257,31 @@ describe('list_tasks sorting', () => {
     ).toMatch(/only once/);
     expect(await titles({ sort: [{ field: 'category', direction: 'asc' }] })).toMatch(/error|invalid/i);
   });
+
+  async function dueOf(args: Record<string, unknown>) {
+    const res = await client.callTool({ name: 'create_task', arguments: { title: 'x', ...args } });
+    return (JSON.parse((res.content as Array<{ text: string }>)[0]!.text) as { due_at: string | null }).due_at;
+  }
+  const at9 = (days: number) => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 9).toISOString();
+  };
+
+  it('create_task without due_at uses the default due date setting (next day 09:00 when not set)', async () => {
+    expect(await dueOf({})).toBe(at9(1));
+    save('{not json');
+    expect(await dueOf({})).toBe(at9(1));
+    save({ defaultDueDays: 3 });
+    expect(await dueOf({})).toBe(at9(3));
+    save({ defaultDueDays: -2 });
+    expect(await dueOf({})).toBe(at9(1));
+    save({ defaultDueDays: null });
+    expect(await dueOf({})).toBeNull();
+  });
+
+  it('create_task keeps a given due_at, and due_at: null means no due date', async () => {
+    save({ defaultDueDays: 3 });
+    expect(await dueOf({ due_at: '2026-12-20T09:00:00Z' })).toBe('2026-12-20T09:00:00.000Z');
+    expect(await dueOf({ due_at: null })).toBeNull();
+  });
 });

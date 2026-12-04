@@ -73,6 +73,11 @@ export interface Settings {
   lastView: string;
   /** Done tasks are archived this many days after completion (1–365). */
   autoArchiveDays: number;
+  /**
+   * Due date of a task created without one: this many days after creation (0–365, 0 = same day) at 09:00
+   * local, or null for no due date. Also read by the MCP server's `create_task`.
+   */
+  defaultDueDays: number | null;
   /** Which priority labels cards show. */
   visiblePriorities: Priority[];
   /** Global show/hide hotkey (Electron accelerator). Changed only through `app.setHotkey`. */
@@ -110,6 +115,7 @@ export const DEFAULT_SETTINGS: Settings = {
   switcher: 'tabs',
   lastView: 'board',
   autoArchiveDays: 7,
+  defaultDueDays: 1,
   visiblePriorities: ['high'],
   hotkey: DEFAULT_HOTKEY,
   widgetEnabled: false,

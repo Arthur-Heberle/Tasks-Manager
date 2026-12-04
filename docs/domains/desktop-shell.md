@@ -37,6 +37,8 @@ Typed in `packages/desktop/src/shared/api.ts`.
 - `app.getSettings()`, `app.setSettings(patch)`: stored in `settings.json` next to the DB. Session-2 keys:
   `theme` (system/light/dark, applied through `nativeTheme.themeSource`), `switcher` (tabs/sidebar),
   `lastView`, `autoArchiveDays` (1–365, default 7) and `visiblePriorities` (default `['high']`).
+  `defaultDueDays` (1.5.0): days after creation for the due date of a task created without one (0–365, at 09:00
+  local), or `null` for none; default 1. `tasks.create` applies it when `dueAt` is omitted. The MCP server reads it too.
 - `app.exportJson()`: Save-as dialog (default `Documents\taskboard-export-YYYY-MM-DD.json`). Returns the path or `null`.
 - `app.toggleWidget()` → whether the widget is now on (session 3)
 - `app.openTask(id)`: shows the main window with that task's drawer open (widget click) (session 3)

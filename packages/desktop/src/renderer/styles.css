@@ -2518,6 +2518,12 @@ button {
   width: 72px;
 }
 
+.settings__due {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .settings__prios {
   display: flex;
   gap: 12px;
@@ -2685,7 +2691,7 @@ button {
   flex: 1 1 380px;
   max-width: 560px;
   height: 36px;
-  padding: 0 4px 0 12px;
+  padding: 0 4px 0 5px;
   border-radius: 9px;
   border: 1px solid var(--line-strong);
   background: var(--surface);
@@ -2696,8 +2702,13 @@ button {
 }
 
 .quick-add__icon {
-  color: var(--faint);
   flex: none;
+  color: var(--faint);
+}
+
+.quick-add__icon:hover,
+.quick-add__icon:focus-visible {
+  color: var(--ink);
 }
 
 .quick-add__title {

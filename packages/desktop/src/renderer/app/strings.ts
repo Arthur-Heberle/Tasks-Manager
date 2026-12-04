@@ -28,6 +28,9 @@ export const t = {
 
   quickAddPlaceholder: 'Add a task…',
   quickAddCategory: 'Category',
+  quickAddOpen: 'New task with details',
+  /** Title of a task made with "+" / Ctrl+N while the quick-add field is empty. */
+  newTaskTitle: 'New task',
   add: 'Add',
 
   emptyColumn: { todo: 'Nothing to do yet.', doing: 'Drag a task here when you start it.', done: 'Finished tasks land here.' },
@@ -192,6 +195,10 @@ export const t = {
     switchers: { tabs: 'Tabs', sidebar: 'Sidebar' },
     autoArchive: 'Archive done tasks after',
     days: 'days',
+    defaultDue: 'Default due date',
+    defaultDueOn: 'Give new tasks a due date',
+    defaultDueDays: 'days after creation, at 09:00',
+    defaultDueHint: '0 = the same day. Tasks you give a date yourself keep it.',
     priorities: 'Priority labels on cards',
     hotkey: 'Show/hide hotkey',
     hotkeyChange: 'Change',

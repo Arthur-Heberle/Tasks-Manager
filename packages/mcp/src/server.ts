@@ -8,6 +8,7 @@ import {
   SORT_FIELDS,
   TASK_STATUSES,
   ValidationError,
+  defaultDueAt,
   isSortRules,
   sortTasks,
   type Category,
@@ -18,6 +19,7 @@ import {
   type Task,
 } from '@taskboard/core';
 import { z } from 'zod';
+import { readDefaultDueDays } from './savedDefaultDue.js';
 import { readSavedSort } from './savedSort.js';
 
 const DATE_HELP =
@@ -100,7 +102,10 @@ function handle<A>(fn: (args: A) => unknown): (args: A) => Promise<CallToolResul
 }
 
 export interface TaskBoardServerOptions {
-  /** The desktop app's `settings.json`, read for the saved task sort. Omit to never sort. */
+  /**
+   * The desktop app's `settings.json`, read for the saved task sort (omitted: never sort) and the default due
+   * date of new tasks (omitted: the app's default, 1 day).
+   */
   settingsPath?: string;
 }
 
@@ -232,13 +237,17 @@ export function createTaskBoardServer(
     {
       title: 'Create task',
       description:
-        'Create a task in To do (bottom of the column). Without a category it goes to the default category; default priority is med.',
+        'Create a task in To do (bottom of the column). Without a category it goes to the default category; default priority is med. Without due_at it gets the default due date set in the app (by default the next day at 09:00 local; it may be none); pass due_at: null for no due date.',
       inputSchema: {
         title: z.string().min(1),
         description: z.string().optional().describe('Markdown'),
         category: z.string().optional().describe('Category name (case-insensitive)'),
         priority: priority.optional(),
-        due_at: z.string().optional().describe(DATE_HELP),
+        due_at: z
+          .string()
+          .nullable()
+          .optional()
+          .describe(`${DATE_HELP} Omitted: the app's default due date. null: no due date.`),
         remind_at: z.string().optional().describe(DATE_HELP),
         milestone: z.string().optional().describe('Milestone title (case-insensitive) or id'),
       },
@@ -251,7 +260,7 @@ export function createTaskBoardServer(
           description: a.description,
           categoryId: a.category === undefined ? undefined : categoryIdByName(a.category),
           priority: a.priority,
-          dueAt: a.due_at,
+          dueAt: a.due_at === undefined ? defaultDueAt(readDefaultDueDays(options.settingsPath), new Date()) : a.due_at,
           remindAt: a.remind_at,
           milestoneId: a.milestone === undefined ? undefined : milestoneIdByRef(a.milestone),
         }),
