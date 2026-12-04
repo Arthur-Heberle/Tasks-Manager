@@ -1,9 +1,9 @@
 # Domain: mcp
 
 ## Purpose
-Let Claude Code read and manage tasks. Claude Code launches this server on demand over
-stdio, so it works from any terminal and even when the desktop app is closed. It uses the
-user's Claude subscription through Claude Code, so no API key is needed.
+Let AI agents (Claude Code, Codex, GitHub Copilot, OpenCode, Gemini CLI, Cursor…) read and manage tasks. The agent
+launches this server on demand over stdio, so it works from any terminal and even when the desktop app is closed. It
+uses the agent's own subscription, so no API key is needed.
 
 ## Responsibilities
 - Implement an MCP server with `@modelcontextprotocol/sdk` (stdio transport).
@@ -47,7 +47,7 @@ permission**. Reading is free.
 | `list_tasks`, `get_task`, `list_categories`, `list_milestones` | free: may be allowlisted |
 | `create_task`, `update_task`, `move_task`, `complete_task`, `add_note`, `delete_task`, `add_subtask`, `update_subtask`, `delete_subtask`, `create_milestone`, `update_milestone`, `delete_milestone` | **always ask the user** |
 
-How it is enforced:
+How it is enforced (Claude Code; other agents: see [Agents and approvals](#agents-and-approvals)):
 - Claude Code asks before every MCP tool call that is not allowlisted. Only the read tools
   are added to `permissions.allow` (user settings `~/.claude/settings.json`):
   ```json
@@ -63,12 +63,17 @@ How it is enforced:
 
 ## Registration (once, user scope)
 
-### Installed app (session 4, recommended)
+### Installed app (recommended)
 The installer ships the server with the app (`resources\mcp\mcp.mjs`, bundled from this package). It runs as plain Node
-with TaskBoard's own executable, so **no Node.js install is needed**:
-- command: `%LOCALAPPDATA%\Programs\taskboard\TaskBoard.exe`
-- args: `%LOCALAPPDATA%\Programs\taskboard\resources\mcp\mcp.mjs`
-- env: `ELECTRON_RUN_AS_NODE=1`
+with TaskBoard's own executable, so **no Node.js install is needed**. Every agent uses the same three values:
+
+| Installed with | command | args |
+|---|---|---|
+| Windows installer | `C:\Users\<you>\AppData\Local\Programs\taskboard\TaskBoard.exe` | `C:\Users\<you>\AppData\Local\Programs\taskboard\resources\mcp\mcp.mjs` |
+| Linux .deb | `/opt/TaskBoard/taskboard` | `/opt/TaskBoard/resources/mcp/mcp.mjs` |
+| Linux AppImage | `/home/<you>/Applications/taskboard-app/taskboard` | `/home/<you>/Applications/taskboard-app/resources/mcp/mcp.mjs` |
+
+env: `ELECTRON_RUN_AS_NODE=1`.
 
 It lives **outside `app.asar`** on purpose: agents keep the server running, and a process that loaded anything from
 `app.asar` keeps that file locked, so a Windows update fails with *"Failed to uninstall old application files: 2"*.
@@ -86,66 +91,173 @@ a stub that prints the new path and exits. To update:
    change the path in their config).
 
 It speaks standard MCP over stdio, so any MCP client can use it. The installer doesn't edit any agent config.
-Register it yourself with one of the configs below, replacing `<you>` with your Windows user folder name
-(JSON and TOML configs don't expand `%LOCALAPPDATA%`).
+JSON and TOML configs don't expand `~`, `$HOME` or `%LOCALAPPDATA%`: write the full path with your user folder name.
+In JSON, Windows backslashes are doubled (`C:\\Users\\...`). Below, `<COMMAND>` and `<ARGUMENT>` are the two columns.
 
-Claude Code:
-```
-claude mcp add --scope user taskboard -e ELECTRON_RUN_AS_NODE=1 -- "C:\Users\<you>\AppData\Local\Programs\taskboard\TaskBoard.exe" "C:\Users\<you>\AppData\Local\Programs\taskboard\resources\mcp\mcp.mjs"
+#### Linux
+It uses `~/TaskBoard/tasks.db`. The **AppImage**'s files are mounted at a new path on every run, so extract it once
+to a fixed folder and register that copy (re-extract after an update):
+```bash
+cd ~/Applications && ./TaskBoard-<version>.AppImage --appimage-extract && rm -rf taskboard-app && mv squashfs-root taskboard-app
 ```
 
-Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`), Cursor (`~/.cursor/mcp.json`) and
-Gemini CLI (`~/.gemini/settings.json`) use the same `mcpServers` shape:
+### Agents and approvals
+"Reads free, changes ask" is the rule in [Permissions](#permissions-required). Agents enforce it differently, and in our tests two
+of them ran a write without asking until configured:
+
+| Agent | Out of the box | How to apply the rule | Verified |
+|---|---|---|---|
+| Claude Code | asks for every call | `permissions.allow` with the 4 read tools | tested |
+| Codex (CLI, IDE) | **ran a write without asking** (`codex exec`) | `default_tools_approval_mode = "writes"` | tested |
+| GitHub Copilot CLI | asks for every call | `--allow-tool 'taskboard(<read tool>)'`, one per read tool | tested |
+| OpenCode | **ran a write without asking** (`opencode run`) | `permission` rules | tested |
+| Gemini CLI | asks for every call | "Always allow this tool" on read tools only; never `"trust": true` | docs |
+| Zed | asks (`agent.tool_permissions.default` is `"confirm"`) | per-tool rules keyed `mcp:taskboard:<tool>` | docs |
+| Cline | asks | `autoApprove` with the 4 read tools | docs |
+| VS Code (Copilot), JetBrains, Visual Studio, Claude Desktop | asks | the agent's own approval UI | docs |
+| Cursor, Windsurf | unknown | unknown | not verified (docs unreachable) |
+
+"Tested" means checked on 2026-12-04 against a test database (`TASKBOARD_DB_PATH`): a read tool ran, and a write ran
+or was blocked as listed. Codex 0.172 (`codex exec`), Copilot CLI 1.0.119 (`copilot -p`), OpenCode 1.19.6
+(`opencode run`), Claude Code 2.1.335 (`claude -p`). Codex was re-run (read ok, write blocked) against the
+packaged 1.5.1 Linux build: `linux-unpacked/taskboard` + `resources/mcp/mcp.mjs`.
+
+#### Claude Code
+```
+claude mcp add --scope user taskboard -e ELECTRON_RUN_AS_NODE=1 -- <COMMAND> <ARGUMENT>
+```
+Approvals: see [Permissions](#permissions-required).
+
+#### Codex (CLI and IDE extension)
+```
+codex mcp add taskboard --env ELECTRON_RUN_AS_NODE=1 -- <COMMAND> <ARGUMENT>
+```
+It writes `~/.codex/config.toml`. Add `default_tools_approval_mode` **under `[mcp_servers.taskboard]`, above the
+`env` table**; appended at the end it lands in the `env` table as an environment variable and has no effect:
+```toml
+[mcp_servers.taskboard]
+command = '<COMMAND>'
+args = ['<ARGUMENT>']
+default_tools_approval_mode = "writes"   # read-only tools run, the others ask
+
+[mcp_servers.taskboard.env]
+ELECTRON_RUN_AS_NODE = "1"
+```
+
+#### GitHub Copilot
+CLI (1.0+):
+```
+copilot mcp add taskboard --env ELECTRON_RUN_AS_NODE=1 -- <COMMAND> <ARGUMENT>
+```
+It writes `~/.copilot/mcp-config.json` (or `$COPILOT_HOME/mcp-config.json`), which VS Code's Copilot agent mode also
+reads:
 ```json
 {
   "mcpServers": {
     "taskboard": {
-      "command": "C:\\Users\\<you>\\AppData\\Local\\Programs\\taskboard\\TaskBoard.exe",
-      "args": ["C:\\Users\\<you>\\AppData\\Local\\Programs\\taskboard\\resources\\mcp\\mcp.mjs"],
-      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+      "type": "local",
+      "command": "<COMMAND>",
+      "args": ["<ARGUMENT>"],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" },
+      "tools": ["*"]
     }
   }
 }
 ```
+Reads without a prompt: `copilot --allow-tool 'taskboard(list_tasks)' --allow-tool 'taskboard(get_task)' --allow-tool
+'taskboard(list_categories)' --allow-tool 'taskboard(list_milestones)'`. Never `--allow-all-tools` or
+`--allow-tool 'taskboard'` (they allow the write tools too).
 
-VS Code (GitHub Copilot agent mode, `mcp.json`):
+JetBrains and Visual Studio: Copilot Chat → tools icon → **Add MCP Tools** opens their `mcp.json`, which uses a
+`servers` key:
 ```json
 {
   "servers": {
     "taskboard": {
       "type": "stdio",
-      "command": "C:\\Users\\<you>\\AppData\\Local\\Programs\\taskboard\\TaskBoard.exe",
-      "args": ["C:\\Users\\<you>\\AppData\\Local\\Programs\\taskboard\\resources\\mcp\\mcp.mjs"],
+      "command": "<COMMAND>",
+      "args": ["<ARGUMENT>"],
       "env": { "ELECTRON_RUN_AS_NODE": "1" }
     }
   }
 }
 ```
 
-Codex CLI (`~/.codex/config.toml`):
-```toml
-[mcp_servers.taskboard]
-command = 'C:\Users\<you>\AppData\Local\Programs\taskboard\TaskBoard.exe'
-args = ['C:\Users\<you>\AppData\Local\Programs\taskboard\resources\mcp\mcp.mjs']
-env = { ELECTRON_RUN_AS_NODE = "1" }
+#### OpenCode
+Version **1.18.33 or later** (security fixes, e.g.
+[GHSA-632h-h47v-g4x4](https://github.com/sst/opencode/security/advisories/GHSA-632h-h47v-g4x4)).
+`~/.config/opencode/opencode.jsonc`. Note the command array and `environment`:
+```jsonc
+{
+  "mcp": {
+    "taskboard": {
+      "type": "local",
+      "command": ["<COMMAND>", "<ARGUMENT>"],
+      "environment": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  },
+  "permission": {
+    "taskboard_*": "ask",
+    "taskboard_list_tasks": "allow",
+    "taskboard_get_task": "allow",
+    "taskboard_list_categories": "allow",
+    "taskboard_list_milestones": "allow"
+  }
+}
+```
+The wildcard comes first; the more specific rules after it win. The schema marks `permission` as deprecated in favour
+of a `permissions` rule list, but OpenCode 1.19 refuses to start with `permissions` ("V2 permissions are not supported
+by OpenCode V1"). When OpenCode moves to V2, the equivalent (not tested) is:
+```json
+"permissions": [
+  { "action": "taskboard_*", "resource": "*", "effect": "ask" },
+  { "action": "taskboard_list_tasks", "resource": "*", "effect": "allow" }
+]
+```
+(one `allow` rule per read tool).
+
+#### Gemini CLI, Cursor, Claude Desktop
+Same `mcpServers` shape:
+```json
+{
+  "mcpServers": {
+    "taskboard": {
+      "command": "<COMMAND>",
+      "args": ["<ARGUMENT>"],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  }
+}
+```
+- Gemini CLI: `~/.gemini/settings.json`, or `gemini mcp add -s user -e ELECTRON_RUN_AS_NODE=1 taskboard <COMMAND>
+  <ARGUMENT>`. Don't add `"trust": true`: it skips every confirmation for the server.
+- Cursor: `~/.cursor/mcp.json` (not verified: Cursor's MCP docs could not be reached).
+- Claude Desktop: Windows `%APPDATA%\Claude\claude_desktop_config.json`, Linux `~/.config/Claude/claude_desktop_config.json`.
+
+#### Zed
+`settings.json` (command palette → "zed: open settings file"):
+```json
+{
+  "context_servers": {
+    "taskboard": {
+      "command": "<COMMAND>",
+      "args": ["<ARGUMENT>"],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  }
+}
+```
+Keep `agent.tool_permissions.default` at `"confirm"` and allow only the read tools (`mcp:taskboard:list_tasks`, …).
+
+#### Cline
+"Configure MCP Servers" (CLI: `~/.cline/data/settings/cline_mcp_settings.json`), `mcpServers` shape as above plus:
+```json
+"autoApprove": ["list_tasks", "get_task", "list_categories", "list_milestones"]
 ```
 
-#### Linux
-Same server, run by the Linux app's own executable (`ELECTRON_RUN_AS_NODE=1`). It uses `~/TaskBoard/tasks.db`.
-- **.deb** (Ubuntu, Mint): command `/opt/TaskBoard/taskboard`, args `/opt/TaskBoard/resources/mcp/mcp.mjs`.
-  ```bash
-  claude mcp add --scope user taskboard -e ELECTRON_RUN_AS_NODE=1 -- /opt/TaskBoard/taskboard /opt/TaskBoard/resources/mcp/mcp.mjs
-  ```
-- **AppImage** (Arch, any distro): its files are mounted at a new path on every run, so extract it once to a fixed
-  folder and register that copy (re-extract after an update):
-  ```bash
-  cd ~/Applications && ./TaskBoard-<version>.AppImage --appimage-extract && rm -rf taskboard-app && mv squashfs-root taskboard-app
-  claude mcp add --scope user taskboard -e ELECTRON_RUN_AS_NODE=1 -- ~/Applications/taskboard-app/taskboard ~/Applications/taskboard-app/resources/mcp/mcp.mjs
-  ```
-The JSON/TOML configs above work the same with these paths.
-
-The approval rules in "Permissions" are Claude Code settings. Other agents have their own approval settings, and
-the tools' `readOnlyHint`/`destructiveHint` annotations help them decide.
+#### Windsurf and others
+Any MCP client takes the same command, argument and env. Windsurf's docs now redirect elsewhere, so its config file
+was not verified.
 
 ### From the repo (development)
 Build first (`npm run build` at the repo root), then:
@@ -160,7 +272,7 @@ points it at another file.
 - core (services + persistence)
 
 ## Used by
-- Claude Code
+- Any MCP client: Claude Code, Codex, GitHub Copilot, OpenCode, Gemini CLI, Cursor, Claude Desktop, Zed, Cline
 
 ## Acceptance criteria
 - Every tool works in MCP Inspector:
