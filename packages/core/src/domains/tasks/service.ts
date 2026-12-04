@@ -110,6 +110,28 @@ export class TaskService {
     });
   }
 
+  /**
+   * Saves a new order for one or more status columns, in one transaction: in each column the listed
+   * ids go first, in that order, then its other tasks keep their relative order. Ids not in the
+   * column are ignored. Only positions change (no `updatedAt`).
+   */
+  setColumnOrder(columns: Partial<Record<TaskStatus, readonly string[]>>): void {
+    for (const status of Object.keys(columns)) {
+      if (!TASK_STATUSES.includes(status as TaskStatus)) throw new ValidationError(`Invalid status: ${status}`);
+    }
+    this.rt.tx.run(() => {
+      for (const [status, orderedIds] of Object.entries(columns) as [TaskStatus, readonly string[]][]) {
+        const column = this.tasks.listColumn(status);
+        const rank = new Map(orderedIds.map((id, i) => [id, i]));
+        const listed = column.filter((t) => rank.has(t.id)).sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+        const rest = column.filter((t) => !rank.has(t.id));
+        [...listed, ...rest].forEach((t, i) => {
+          if (t.position !== i) this.tasks.update({ ...t, position: i });
+        });
+      }
+    });
+  }
+
   /** Moves the task to the bottom of `done`. No-op if already done. */
   complete(id: string): Task {
     return this.rt.tx.run(() => {

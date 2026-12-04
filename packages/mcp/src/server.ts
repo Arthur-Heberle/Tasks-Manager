@@ -4,8 +4,13 @@ import {
   DomainError,
   NotFoundError,
   PRIORITIES,
+  SORT_DIRECTIONS,
+  SORT_FIELDS,
   TASK_STATUSES,
   ValidationError,
+  defaultDueAt,
+  isSortRules,
+  sortTasks,
   type Category,
   type Milestone,
   type Note,
@@ -14,6 +19,8 @@ import {
   type Task,
 } from '@taskboard/core';
 import { z } from 'zod';
+import { readDefaultDueDays } from './savedDefaultDue.js';
+import { readSavedSort } from './savedSort.js';
 
 const DATE_HELP =
   'ISO 8601 datetime, e.g. 2026-12-01T09:00:00-03:00. Without an offset it is read in this computer\'s local time zone.';
@@ -94,7 +101,19 @@ function handle<A>(fn: (args: A) => unknown): (args: A) => Promise<CallToolResul
   };
 }
 
-export function createTaskBoardServer(board: Services, version = '0.1.0'): McpServer {
+export interface TaskBoardServerOptions {
+  /**
+   * The desktop app's `settings.json`, read for the saved task sort (omitted: never sort) and the default due
+   * date of new tasks (omitted: the app's default, 1 day).
+   */
+  settingsPath?: string;
+}
+
+export function createTaskBoardServer(
+  board: Services,
+  version = '0.1.0',
+  options: TaskBoardServerOptions = {},
+): McpServer {
   const server = new McpServer({ name: 'taskboard', version });
 
   const categoryMap = () => new Map(board.categories.list().map((c) => [c.id, c]));
@@ -141,7 +160,7 @@ export function createTaskBoardServer(board: Services, version = '0.1.0'): McpSe
     {
       title: 'List tasks',
       description:
-        'List tasks, ordered by status (todo, doing, done) then board position. Archived (deleted) tasks are hidden unless include_archived is true.',
+        "List tasks, grouped by status (todo, doing, done). Inside each status the order is the user's saved sort when they turned one on in the app (Done only if they chose to sort it too), otherwise board position. Pass `sort` to use your own rules instead (applied to every status): rule 1 decides first, later rules break ties; empty values (no due date, no milestone…) always go last. Directions: priority asc = high first; dates asc = soonest first; title asc = A–Z; subtasks asc = least done first. Archived (deleted) tasks are hidden unless include_archived is true.",
       inputSchema: {
         status: status.optional(),
         category: z.string().optional().describe('Category name (case-insensitive)'),
@@ -149,22 +168,33 @@ export function createTaskBoardServer(board: Services, version = '0.1.0'): McpSe
         search: z.string().optional().describe('Case-insensitive text in title or description'),
         milestone: z.string().optional().describe('Milestone title (case-insensitive) or id'),
         include_archived: z.boolean().optional(),
+        sort: z
+          .array(z.object({ field: z.enum(SORT_FIELDS), direction: z.enum(SORT_DIRECTIONS) }))
+          .optional()
+          .describe('Sort rules in order, each field at most once. Overrides the saved sort.'),
       },
       annotations: READ,
     },
     handle((a) => {
       const map = categoryMap();
       const milestones = milestoneMap();
-      return board.tasks
-        .list({
-          status: a.status,
-          categoryId: a.category === undefined ? undefined : categoryIdByName(a.category),
-          milestoneId: a.milestone === undefined ? undefined : milestoneIdByRef(a.milestone),
-          dueBefore: a.due_before,
-          search: a.search,
-          includeArchived: a.include_archived,
-        })
-        .map((t) => taskView(t, map, milestones));
+      if (a.sort !== undefined && !isSortRules(a.sort)) throw new ValidationError('sort: each field can be used only once');
+      const tasks = board.tasks.list({
+        status: a.status,
+        categoryId: a.category === undefined ? undefined : categoryIdByName(a.category),
+        milestoneId: a.milestone === undefined ? undefined : milestoneIdByRef(a.milestone),
+        dueBefore: a.due_before,
+        search: a.search,
+        includeArchived: a.include_archived,
+      });
+      const sort = a.sort?.length ? { rules: a.sort, sortDone: true } : readSavedSort(options.settingsPath);
+      const ordered = sort
+        ? sortTasks(tasks, sort, {
+            milestoneDates: Object.fromEntries([...milestones.values()].map((m) => [m.id, m.date])),
+            subtaskCounts: board.subtasks.countsByTask(),
+          })
+        : tasks;
+      return ordered.map((t) => taskView(t, map, milestones));
     }),
   );
 
@@ -207,13 +237,17 @@ export function createTaskBoardServer(board: Services, version = '0.1.0'): McpSe
     {
       title: 'Create task',
       description:
-        'Create a task in To do (bottom of the column). Without a category it goes to the default category; default priority is med.',
+        'Create a task in To do (bottom of the column). Without a category it goes to the default category; default priority is med. Without due_at it gets the default due date set in the app (by default the next day at 09:00 local; it may be none); pass due_at: null for no due date.',
       inputSchema: {
         title: z.string().min(1),
         description: z.string().optional().describe('Markdown'),
         category: z.string().optional().describe('Category name (case-insensitive)'),
         priority: priority.optional(),
-        due_at: z.string().optional().describe(DATE_HELP),
+        due_at: z
+          .string()
+          .nullable()
+          .optional()
+          .describe(`${DATE_HELP} Omitted: the app's default due date. null: no due date.`),
         remind_at: z.string().optional().describe(DATE_HELP),
         milestone: z.string().optional().describe('Milestone title (case-insensitive) or id'),
       },
@@ -226,7 +260,7 @@ export function createTaskBoardServer(board: Services, version = '0.1.0'): McpSe
           description: a.description,
           categoryId: a.category === undefined ? undefined : categoryIdByName(a.category),
           priority: a.priority,
-          dueAt: a.due_at,
+          dueAt: a.due_at === undefined ? defaultDueAt(readDefaultDueDays(options.settingsPath), new Date()) : a.due_at,
           remindAt: a.remind_at,
           milestoneId: a.milestone === undefined ? undefined : milestoneIdByRef(a.milestone),
         }),

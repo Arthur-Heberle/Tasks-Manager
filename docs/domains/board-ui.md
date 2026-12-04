@@ -10,7 +10,7 @@ the shared `useTaskData()` hook and the shared `TaskCard`, drawer and filter com
 - Each card has a **square checkbox with rounded corners** to mark the task as done
   (calls `tasks.complete`). Unchecking calls `tasks.uncomplete`, which moves it to Doing.
 - Category filter chips, plus priority and due-date badges on cards.
-- Quick-add bar (title + optional category).
+- Quick-add bar (title + optional category). Its "+" button creates the task and opens it in the detail drawer.
 - Task detail drawer: edit all fields, see and add notes (shows author me/claude).
 - Category management (create/rename/recolor/delete).
 - Live refresh on `onDataChanged`.
@@ -29,7 +29,7 @@ the shared `useTaskData()` hook and the shared `TaskCard`, drawer and filter com
 
 ## Acceptance criteria
 - A task created by Claude via MCP appears within about 2 s without a manual refresh.
-- Drag & drop order survives an app restart.
+- Drag & drop order survives an app restart (with sorting off; see Sorting below).
 - Usable with keyboard (quick-add focus, Enter to save, Esc to close drawer).
 
 ## Decisions (session 2)
@@ -51,9 +51,35 @@ the shared `useTaskData()` hook and the shared `TaskCard`, drawer and filter com
 - **Filter chips:** multi-select + All. Quick-add uses the single selected chip's category, else Tasks.
 - **Category management:** "+" chip, right-click / ⋯ on a chip (name, short label, color, delete), and a
   Manage categories dialog.
-- **Keyboard:** Ctrl+N or N focuses quick-add, Enter adds. Arrows move focus between cards,
+- **Keyboard:** Enter in quick-add adds (focus stays there for the next one). Ctrl+N or N does the same as "+". Arrows move focus between cards,
   **Alt+arrows move the focused card** (within / across columns), Space toggles done, Enter opens,
   Esc closes. dnd-kit's own keyboard dragging is not used, because Space/Enter are already taken.
 - **Drag & drop with filters on:** the drop is anchored to the neighbouring visible card
   (`board/position.ts`), so hidden tasks keep their relative order.
 - **Language:** English, all strings in `renderer/app/strings.ts`.
+- **"+" in quick-add (1.5.0):** creates the task at once in To do (the typed title, or "New task" when the field
+  is empty; the quick-add category) and opens the existing detail drawer on it, where every field saves right away.
+  A "New task" title is selected so typing replaces it. Ctrl+N and N do the same. The tray's "New task" still only
+  focuses the quick-add field. Undo is the drawer's Archive button.
+- **Default due date (1.5.0):** a task created without a due date gets the `defaultDueDays` setting (default: the
+  next day at 09:00 local; Settings → Default due date: none, or N days after creation, 0 = same day). Applied in
+  main (`tasks.create` IPC) when `dueAt` is omitted; an explicit `dueAt: null` stays undated. The Roadmap's "New
+  task" dialog always sends its own date, so it is not affected.
+
+## Sorting (v1.4.0)
+- **Settings → Sort tasks** edits the rules. Each row has a field, a direction button, ↑, ↓ and ×, and there is an
+  "Add rule" button. A field can be used once, and adding the first rule switches sorting on. Settings also has the
+  on/off checkbox and **Sort Done too**. The rules are in [tasks](tasks.md).
+- **Board toolbar:** a **Sort** switch, the same setting as in Settings. It is disabled, with the tooltip
+  "Add sort rules in Settings", when there are no rules. Switching it off goes back to the manual order and keeps
+  the rules.
+- With sorting on, To do and Doing follow the rules. Done follows them only with "Sort Done too", and otherwise keeps
+  its manual order.
+- **Reordering a card by hand inside a sorted column** (drag, or Alt+↑/↓):
+  1. The sorted order of every sorted column (ignoring filters) is saved as the manual order
+     (`tasks.setColumnOrder`).
+  2. Sorting turns **off**, with no toast.
+  3. The move is applied.
+- **Moving a card to another sorted column** keeps sorting on. The card goes to the bottom of the manual order, and
+  the rules place it.
+- The Archive view is never sorted: newest archived first.

@@ -61,7 +61,10 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
 
   useEffect(() => {
     returnFocus.current = document.activeElement as HTMLElement | null;
-    panelRef.current?.querySelector<HTMLElement>('.drawer__title-input')?.focus();
+    const input = panelRef.current?.querySelector<HTMLTextAreaElement>('.drawer__title-input');
+    input?.focus();
+    // Just made with "+" / Ctrl+N and no title typed: select it so typing replaces it.
+    if (task.title === t.newTaskTitle) input?.select();
     return () => {
       const back = returnFocus.current;
       if (back && document.contains(back)) back.focus();

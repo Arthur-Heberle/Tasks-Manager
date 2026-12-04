@@ -37,6 +37,8 @@ Typed in `packages/desktop/src/shared/api.ts`.
 - `app.getSettings()`, `app.setSettings(patch)`: stored in `settings.json` next to the DB. Session-2 keys:
   `theme` (system/light/dark, applied through `nativeTheme.themeSource`), `switcher` (tabs/sidebar),
   `lastView`, `autoArchiveDays` (1–365, default 7) and `visiblePriorities` (default `['high']`).
+  `defaultDueDays` (1.5.0): days after creation for the due date of a task created without one (0–365, at 09:00
+  local), or `null` for none; default 1. `tasks.create` applies it when `dueAt` is omitted. The MCP server reads it too.
 - `app.exportJson()`: Save-as dialog (default `Documents\taskboard-export-YYYY-MM-DD.json`). Returns the path or `null`.
 - `app.toggleWidget()` → whether the widget is now on (session 3)
 - `app.openTask(id)`: shows the main window with that task's drawer open (widget click) (session 3)
@@ -52,6 +54,13 @@ Typed in `packages/desktop/src/shared/api.ts`.
 - Desktop-mode settings key: `widgetMode`: `'on-desktop' | 'always-on-top'` (default `'on-desktop'`).
   Changing it re-creates the widget window in the new mode.
 - `onDataChanged` also fires when `visiblePriorities` changes, so the widget follows it.
+- Sort settings keys (v1.4.0):
+  - `taskSortEnabled` (default false);
+  - `taskSortRules` (`{ field, direction }[]`, validated by core's `isSortRules`, default `[]`);
+  - `taskSortDone` (default false).
+
+  `onDataChanged` fires when any of them changes. The MCP server reads them from the same `settings.json`.
+- `tasks.setColumnOrder(columns)`: saves several columns' order in one transaction (see [board-ui](board-ui.md)).
 - Transport: the preload exposes a raw `window.taskboard.call(method, args)` that resolves to
   `{ ok, value | error }`, and the renderer wraps it into `window.api`. Failed calls reject with an
   `ApiError` that keeps the domain error's `name` and `code` (contextBridge would drop them).
@@ -83,8 +92,14 @@ in main on startup, then every hour, and whenever settings change. It only runs 
   files are `asarUnpack`ed.
 - `resources/*.png` ship as `extraResources` (`process.resourcesPath`). `win.icon` is `resources/icon.png`
   (256×256; electron-builder makes the `.ico`).
-- Second main entry, `out/main/mcp.js`: the MCP server, run as `ELECTRON_RUN_AS_NODE=1 TaskBoard.exe …\mcp.js`
-  (see [mcp](mcp.md)).
+- MCP server: built on its own by `electron.vite.mcp.config.ts` (`build` / `dist` run both electron-vite configs)
+  into `out/mcp` (`mcp.mjs` + its own `node_modules/better-sqlite3` with one prebuild). It is kept out of the asar
+  (`!out/mcp/**`, repeated in `win.files` / `linux.files`, which otherwise bring back the default patterns) and shipped
+  as `extraResources` → `resources/mcp/`. Run as `ELECTRON_RUN_AS_NODE=1 TaskBoard.exe …\resources\mcp\mcp.mjs`.
+  It must never load anything from `app.asar`: a running server would lock it and Windows updates would fail
+  (see [mcp](mcp.md)). `npm run check:mcp` verifies it on the packaged build.
+- Second main entry, `out/main/mcp.js` (`src/main/mcp-legacy.ts`): the MCP path up to 1.5.0, now a stub that prints
+  the new path and exits.
 - `deleteAppDataOnUninstall: true`: uninstall removes `%APPDATA%\TaskBoard`. Updates and reinstalls pass
   `--updated` and keep it.
 - Electron `userData` is `%APPDATA%\TaskBoard` for the installed app (`productName`); on Linux it's

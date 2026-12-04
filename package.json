@@ -15,6 +15,7 @@
     "build:desktop": "npm run build -w @taskboard/core && npm run build -w @taskboard/mcp && npm run build -w @taskboard/desktop",
     "dist:desktop": "npm run build -w @taskboard/core && npm run build -w @taskboard/mcp && npm run dist -w @taskboard/desktop",
     "dist:desktop:linux": "npm run build -w @taskboard/core && npm run build -w @taskboard/mcp && npm run dist:linux -w @taskboard/desktop",
+    "check:mcp": "node scripts/check-mcp.mjs",
     "release": "node scripts/release.mjs"
   },
   "devDependencies": {

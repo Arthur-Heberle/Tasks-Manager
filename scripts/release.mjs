@@ -43,6 +43,8 @@ if (previous && (major > 1 || (major === 1 && minor >= 1)) && !out(`git tag -l v
 }
 
 run('npm run dist:desktop');
+// The MCP server works and a running one doesn't lock the install folder (else updates fail).
+run('npm run check:mcp');
 const dir = 'packages/desktop/release';
 const files = [`TaskBoard-Setup-${version}.exe`, `TaskBoard-Setup-${version}.exe.blockmap`, 'latest.yml'].map(
   (f) => `${dir}/${f}`,
