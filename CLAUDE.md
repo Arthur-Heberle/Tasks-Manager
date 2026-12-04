@@ -80,8 +80,12 @@ Never uninstall to update (that deletes the tasks): install over the app or let 
 
 When a feature or fix is finished, `npm run typecheck` and `npm test` pass, and the docs are updated:
 
-1. **Bump the version** in `packages/desktop/package.json`: minor for new features (`1.1.0` → `1.2.0`),
-   patch for fixes only (`1.1.0` → `1.1.1`).
+1. **Set the version** in `packages/desktop/package.json`, counted from the **last released** version
+   (`gh release list -L 1`), never from an unreleased one, so no version is skipped:
+   - If the current version is not released yet (`gh release view v<version>` fails), it is still pending: keep it,
+     and this change ships in the same release. Raise it only if this change needs a bigger bump than the pending
+     one (released `1.5.0`, pending fix `1.5.1`, now a feature → `1.6.0`).
+   - Otherwise bump: minor for new features (`1.1.0` → `1.2.0`), patch for fixes only (`1.1.0` → `1.1.1`).
 2. **Commit and push** (plain messages, no Claude attribution or `Co-Authored-By` lines).
 3. **Release**: run `npm run release` from the repo root. It checks that the tree is clean and pushed, builds the
    installer and publishes the GitHub release `v<version>`. The installed app then offers the update.
