@@ -2,8 +2,8 @@ import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
 import { defineConfig } from 'electron-vite';
 
-// Entries: main (the app) + mcp (the MCP server run with ELECTRON_RUN_AS_NODE), the preload, and two renderer
-// pages (main window, widget). Only `dependencies` (better-sqlite3, koffi: native) stay external; workspace
+// Entries: main (the app) + mcp (a stub at the pre-1.5.1 MCP path that says where the server moved), the preload,
+// and two renderer pages (main window, widget). The MCP server itself is built by electron.vite.mcp.config.ts. Only `dependencies` (better-sqlite3, koffi: native) stay external; workspace
 // packages and everything else are bundled, so the installer doesn't need the monorepo's node_modules layout.
 export default defineConfig({
   main: {
@@ -11,7 +11,7 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(import.meta.dirname, 'src/main/index.ts'),
-          mcp: resolve(import.meta.dirname, 'src/main/mcp.ts'),
+          mcp: resolve(import.meta.dirname, 'src/main/mcp-legacy.ts'),
         },
       },
     },

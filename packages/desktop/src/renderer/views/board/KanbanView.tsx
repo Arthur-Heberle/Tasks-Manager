@@ -14,9 +14,11 @@ import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } 
 import { CSS as DndCSS } from '@dnd-kit/utilities';
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 import type { Task, TaskStatus } from '../../../shared/api.js';
+import { useSettings } from '../../app/settings.js';
 import { t } from '../../app/strings.js';
 import { FilterChips } from '../shared/FilterChips.js';
 import { filterTasks } from '../shared/filters.js';
+import { activeSort, displayColumn, isSorted, sortContext } from '../shared/sorting.js';
 import { TaskCard } from '../shared/TaskCard.js';
 import { columnTasks, useTaskData } from '../useTaskData.js';
 import { useViewState } from '../viewState.js';
@@ -31,20 +33,27 @@ const columnId = (status: TaskStatus) => `column:${status}`;
 /**
  * The Kanban board. Drag cards within and between columns. Keyboard: arrows move focus,
  * Alt+arrows move the focused card, Space toggles done, Enter opens it.
+ *
+ * With sorting on (Settings), columns follow the sort rules. Reordering a card by hand inside a
+ * sorted column saves the sorted order as the manual one, turns sorting off, then applies the move.
  */
 export function KanbanView() {
-  const { tasks, categoryById, noteCounts, subtaskCounts, actions } = useTaskData();
+  const { tasks, categoryById, noteCounts, subtaskCounts, milestones, actions } = useTaskData();
   const { filters, openTask } = useViewState();
+  const { settings, update } = useSettings();
   const byId = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
+  const { taskSortEnabled, taskSortRules, taskSortDone } = settings;
+  const sort = useMemo(
+    () => activeSort({ taskSortEnabled, taskSortRules, taskSortDone }),
+    [taskSortEnabled, taskSortRules, taskSortDone],
+  );
+  const ctx = useMemo(() => sortContext(milestones, subtaskCounts), [milestones, subtaskCounts]);
 
   const baseColumns = useMemo<Columns>(() => {
     const visible = filterTasks(tasks, filters);
-    return {
-      todo: columnTasks(visible, 'todo').map((x) => x.id),
-      doing: columnTasks(visible, 'doing').map((x) => x.id),
-      done: columnTasks(visible, 'done').map((x) => x.id),
-    };
-  }, [tasks, filters]);
+    const ids = (status: TaskStatus) => displayColumn(visible, status, sort, ctx).map((x) => x.id);
+    return { todo: ids('todo'), doing: ids('doing'), done: ids('done') };
+  }, [tasks, filters, sort, ctx]);
 
   // While dragging, the board shows a local preview of the columns.
   const [drag, setDrag] = useState<{ id: string; columns: Columns } | null>(null);
@@ -62,12 +71,22 @@ export function KanbanView() {
   const commitMove = (id: string, status: TaskStatus, visibleAfter: string[]) => {
     const task = byId.get(id);
     if (!task) return;
-    const fullColumn = columnTasks(tasks, status)
-      .map((x) => x.id)
-      .filter((x) => x !== id);
     const unchanged = task.status === status && baseColumns[status].join() === visibleAfter.join();
     if (unchanged) return;
-    void actions.moveTask(id, status, positionForDrop(id, visibleAfter, fullColumn));
+    let fullColumn = columnTasks(tasks, status).map((x) => x.id);
+    if (isSorted(sort, status)) {
+      // Into another sorted column: the rules place it (bottom of the manual order underneath).
+      if (task.status !== status) return void actions.moveTask(id, status);
+      // A hand reorder inside a sorted column: keep what you see as the manual order, then sort off.
+      const frozen: Partial<Record<TaskStatus, string[]>> = {};
+      for (const s of STATUSES) {
+        if (isSorted(sort, s)) frozen[s] = displayColumn(tasks, s, sort, ctx).map((x) => x.id);
+      }
+      void actions.setColumnOrder(frozen);
+      void update({ taskSortEnabled: false });
+      fullColumn = frozen[status]!;
+    }
+    void actions.moveTask(id, status, positionForDrop(id, visibleAfter, fullColumn.filter((x) => x !== id)));
   };
 
   const onDragStart = ({ active }: DragStartEvent) => {
@@ -177,6 +196,7 @@ export function KanbanView() {
       <div className="toolbar">
         <QuickAdd />
         <FilterChips />
+        <SortSwitch />
       </div>
       {noMatches && <p className="board__no-matches">{t.noMatches}</p>}
       <DndContext
@@ -202,6 +222,29 @@ export function KanbanView() {
         </DragOverlay>
       </DndContext>
     </div>
+  );
+}
+
+/** Sorting on/off (the same setting as in Settings, where the rules are edited). */
+function SortSwitch() {
+  const { settings, update } = useSettings();
+  const noRules = settings.taskSortRules.length === 0;
+  const on = settings.taskSortEnabled && !noRules;
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      className={`sort-switch${on ? ' is-on' : ''}`}
+      disabled={noRules}
+      title={noRules ? t.sort.noRules : on ? t.sort.switchOffHint : t.sort.switchOnHint}
+      onClick={() => void update({ taskSortEnabled: !on })}
+    >
+      <span className="sort-switch__track" aria-hidden="true">
+        <span className="sort-switch__thumb" />
+      </span>
+      {t.sort.switchLabel}
+    </button>
   );
 }
 

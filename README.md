@@ -49,13 +49,13 @@ Reading tasks never asks. **Every change should ask you first**: each section be
 Windows (PowerShell):
 
 ```powershell
-claude mcp add --scope user taskboard -e ELECTRON_RUN_AS_NODE=1 -- "$env:LOCALAPPDATA\Programs\taskboard\TaskBoard.exe" "$env:LOCALAPPDATA\Programs\taskboard\resources\app.asar\out\main\mcp.js"
+claude mcp add --scope user taskboard -e ELECTRON_RUN_AS_NODE=1 -- "$env:LOCALAPPDATA\Programs\taskboard\TaskBoard.exe" "$env:LOCALAPPDATA\Programs\taskboard\resources\mcp\mcp.mjs"
 ```
 
 Linux:
 
 ```bash
-claude mcp add --scope user taskboard -e ELECTRON_RUN_AS_NODE=1 -- /opt/TaskBoard/taskboard /opt/TaskBoard/resources/app.asar/out/main/mcp.js
+claude mcp add --scope user taskboard -e ELECTRON_RUN_AS_NODE=1 -- /opt/TaskBoard/taskboard /opt/TaskBoard/resources/mcp/mcp.mjs
 ```
 
 Claude Code already asks before every change. To skip the prompt for reads only, add this to
@@ -81,13 +81,13 @@ Optional `/next-task` skill (does your top Doing task, logs a note, marks it don
 Windows (PowerShell):
 
 ```powershell
-codex mcp add taskboard --env ELECTRON_RUN_AS_NODE=1 -- "$env:LOCALAPPDATA\Programs\taskboard\TaskBoard.exe" "$env:LOCALAPPDATA\Programs\taskboard\resources\app.asar\out\main\mcp.js"
+codex mcp add taskboard --env ELECTRON_RUN_AS_NODE=1 -- "$env:LOCALAPPDATA\Programs\taskboard\TaskBoard.exe" "$env:LOCALAPPDATA\Programs\taskboard\resources\mcp\mcp.mjs"
 ```
 
 Linux:
 
 ```bash
-codex mcp add taskboard --env ELECTRON_RUN_AS_NODE=1 -- /opt/TaskBoard/taskboard /opt/TaskBoard/resources/app.asar/out/main/mcp.js
+codex mcp add taskboard --env ELECTRON_RUN_AS_NODE=1 -- /opt/TaskBoard/taskboard /opt/TaskBoard/resources/mcp/mcp.mjs
 ```
 
 ⚠️ **Required:** by default Codex changes tasks without asking. Open `~/.codex/config.toml` and add the marked line
@@ -111,13 +111,13 @@ ELECTRON_RUN_AS_NODE = "1"
 Windows (PowerShell):
 
 ```powershell
-copilot mcp add taskboard --env ELECTRON_RUN_AS_NODE=1 -- "$env:LOCALAPPDATA\Programs\taskboard\TaskBoard.exe" "$env:LOCALAPPDATA\Programs\taskboard\resources\app.asar\out\main\mcp.js"
+copilot mcp add taskboard --env ELECTRON_RUN_AS_NODE=1 -- "$env:LOCALAPPDATA\Programs\taskboard\TaskBoard.exe" "$env:LOCALAPPDATA\Programs\taskboard\resources\mcp\mcp.mjs"
 ```
 
 Linux:
 
 ```bash
-copilot mcp add taskboard --env ELECTRON_RUN_AS_NODE=1 -- /opt/TaskBoard/taskboard /opt/TaskBoard/resources/app.asar/out/main/mcp.js
+copilot mcp add taskboard --env ELECTRON_RUN_AS_NODE=1 -- /opt/TaskBoard/taskboard /opt/TaskBoard/resources/mcp/mcp.mjs
 ```
 
 VS Code's Copilot agent mode picks it up too. Copilot already asks before every call. To skip the prompt for reads
@@ -138,7 +138,7 @@ Needs OpenCode **1.18.33+** (`opencode upgrade`; older versions have
 [security flaws](https://github.com/sst/opencode/security/advisories/GHSA-632h-h47v-g4x4)).
 
 Add to `~/.config/opencode/opencode.jsonc`, with your paths (Windows: `C:\\Users\\<you>\\AppData\\Local\\Programs\\taskboard\\TaskBoard.exe`
-and `…\\resources\\app.asar\\out\\main\\mcp.js`). ⚠️ **Keep the `permission` block**: without it OpenCode changes
+and `…\\resources\\mcp\\mcp.mjs`). ⚠️ **Keep the `permission` block**: without it OpenCode changes
 tasks without asking.
 
 ```jsonc
@@ -146,7 +146,7 @@ tasks without asking.
   "mcp": {
     "taskboard": {
       "type": "local",
-      "command": ["/opt/TaskBoard/taskboard", "/opt/TaskBoard/resources/app.asar/out/main/mcp.js"],
+      "command": ["/opt/TaskBoard/taskboard", "/opt/TaskBoard/resources/mcp/mcp.mjs"],
       "environment": { "ELECTRON_RUN_AS_NODE": "1" }
     }
   },
@@ -172,7 +172,7 @@ Any MCP client works. Add this to its config, with your paths (Windows: `C:\\Use
   "mcpServers": {
     "taskboard": {
       "command": "/opt/TaskBoard/taskboard",
-      "args": ["/opt/TaskBoard/resources/app.asar/out/main/mcp.js"],
+      "args": ["/opt/TaskBoard/resources/mcp/mcp.mjs"],
       "env": { "ELECTRON_RUN_AS_NODE": "1" }
     }
   }
@@ -187,7 +187,8 @@ Zed, Cline, JetBrains and approval settings per agent: [docs/domains/mcp.md](doc
 
 ## Use
 
-- `Ctrl+Alt+Space` shows/hides the window, `Ctrl+N` adds a task.
+- `Ctrl+Alt+Space` shows/hides the window. `Ctrl+N` (or the "+" in the add-task field) creates a task and opens it
+  in the side panel.
 - Closing the window keeps it in the tray. Tray → **Quit** exits.
 - Theme, hotkey, auto-archive and widget are in **Settings** (top bar). Settings → **App** has the tray's options
   (widget, start at login, **Quit**) for Linux desktops without a tray.
@@ -198,6 +199,13 @@ The app updates itself: it downloads new versions in the background and asks bef
 
 **Never uninstall to update** on Windows: uninstalling deletes your tasks. To update by hand, run the new installer
 over the app.
+
+**Updating from 1.5.0 or earlier:** the MCP server moved to `resources/mcp/mcp.mjs`.
+1. On Windows, close your agent sessions that use TaskBoard first, or the update fails with *"Failed to uninstall old
+   application files: 2"*.
+2. After updating, register the server again: remove it (`claude mcp remove --scope user taskboard`,
+   `codex mcp remove taskboard`, …) and run your agent's command in [Connect an AI agent](#connect-an-ai-agent). For
+   agents configured by file, change the path there.
 
 ## Uninstall
 

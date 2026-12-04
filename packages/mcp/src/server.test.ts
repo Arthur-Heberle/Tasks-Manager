@@ -1,6 +1,9 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { IN_MEMORY, createServices, type TaskBoard } from '@taskboard/core';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTaskBoardServer } from './server.js';
 
@@ -174,5 +177,111 @@ describe('taskboard MCP server', () => {
     expect((await call('get_task', { id: 'nope' })).text).toMatch(/Task not found: nope/);
     expect((await call('create_task', { title: 'x', due_at: 'next friday' })).text).toMatch(/ISO datetime/);
     expect((await call('move_task', { id: 'x', status: 'later' })).isError).toBe(true);
+  });
+});
+
+describe('list_tasks sorting', () => {
+  let board: TaskBoard;
+  let client: Client;
+  let dir: string;
+  let settingsPath: string;
+
+  beforeEach(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'taskboard-mcp-'));
+    settingsPath = join(dir, 'settings.json');
+    board = createServices(IN_MEMORY);
+    const server = createTaskBoardServer(board, undefined, { settingsPath });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverSide);
+    client = new Client({ name: 'test', version: '0.0.0' });
+    await client.connect(clientSide);
+    board.tasks.create({ title: 'b-low', priority: 'low' });
+    board.tasks.create({ title: 'a-high', priority: 'high' });
+    board.tasks.create({ title: 'c-med', priority: 'med' });
+    const doneLow = board.tasks.create({ title: 'z-done', priority: 'low' });
+    const doneHigh = board.tasks.create({ title: 'y-done', priority: 'high' });
+    board.tasks.complete(doneLow.id);
+    board.tasks.complete(doneHigh.id);
+  });
+
+  afterEach(async () => {
+    await client.close();
+    board.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  async function titles(args: Record<string, unknown> = {}) {
+    const res = await client.callTool({ name: 'list_tasks', arguments: args });
+    const text = (res.content as Array<{ text: string }>)[0]!.text;
+    if (res.isError) return text;
+    return (JSON.parse(text) as Array<{ title: string }>).map((t) => t.title);
+  }
+
+  const save = (value: unknown) => writeFileSync(settingsPath, typeof value === 'string' ? value : JSON.stringify(value));
+  const byPriority = [{ field: 'priority', direction: 'asc' }];
+
+  it('keeps board order without a saved sort, or with a missing, corrupt or disabled one', async () => {
+    const boardOrder = ['b-low', 'a-high', 'c-med', 'z-done', 'y-done'];
+    expect(await titles()).toEqual(boardOrder);
+    save('{not json');
+    expect(await titles()).toEqual(boardOrder);
+    save({ taskSortEnabled: false, taskSortRules: byPriority });
+    expect(await titles()).toEqual(boardOrder);
+    save({ taskSortEnabled: true, taskSortRules: [] });
+    expect(await titles()).toEqual(boardOrder);
+  });
+
+  it('follows the saved sort; Done only when taskSortDone is on', async () => {
+    save({ taskSortEnabled: true, taskSortRules: byPriority, taskSortDone: false });
+    expect(await titles()).toEqual(['a-high', 'c-med', 'b-low', 'z-done', 'y-done']);
+    save({ taskSortEnabled: true, taskSortRules: byPriority, taskSortDone: true });
+    expect(await titles()).toEqual(['a-high', 'c-med', 'b-low', 'y-done', 'z-done']);
+  });
+
+  it('a sort argument overrides the saved sort and applies to Done too', async () => {
+    save({ taskSortEnabled: true, taskSortRules: byPriority });
+    expect(await titles({ sort: [{ field: 'title', direction: 'asc' }] })).toEqual([
+      'a-high',
+      'b-low',
+      'c-med',
+      'y-done',
+      'z-done',
+    ]);
+    expect(
+      await titles({
+        sort: [
+          { field: 'title', direction: 'asc' },
+          { field: 'title', direction: 'desc' },
+        ],
+      }),
+    ).toMatch(/only once/);
+    expect(await titles({ sort: [{ field: 'category', direction: 'asc' }] })).toMatch(/error|invalid/i);
+  });
+
+  async function dueOf(args: Record<string, unknown>) {
+    const res = await client.callTool({ name: 'create_task', arguments: { title: 'x', ...args } });
+    return (JSON.parse((res.content as Array<{ text: string }>)[0]!.text) as { due_at: string | null }).due_at;
+  }
+  const at9 = (days: number) => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 9).toISOString();
+  };
+
+  it('create_task without due_at uses the default due date setting (next day 09:00 when not set)', async () => {
+    expect(await dueOf({})).toBe(at9(1));
+    save('{not json');
+    expect(await dueOf({})).toBe(at9(1));
+    save({ defaultDueDays: 3 });
+    expect(await dueOf({})).toBe(at9(3));
+    save({ defaultDueDays: -2 });
+    expect(await dueOf({})).toBe(at9(1));
+    save({ defaultDueDays: null });
+    expect(await dueOf({})).toBeNull();
+  });
+
+  it('create_task keeps a given due_at, and due_at: null means no due date', async () => {
+    save({ defaultDueDays: 3 });
+    expect(await dueOf({ due_at: '2026-12-20T09:00:00Z' })).toBe('2026-12-20T09:00:00.000Z');
+    expect(await dueOf({ due_at: null })).toBeNull();
   });
 });

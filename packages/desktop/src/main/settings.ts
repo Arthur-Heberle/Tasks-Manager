@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { Priority } from '@taskboard/core';
+import { isDefaultDueDays, isSortRules, type Priority, type SortRule } from '@taskboard/core';
 import {
   DEFAULT_SETTINGS,
   ROADMAP_LAYOUTS,
@@ -87,6 +87,8 @@ function isValid(key: keyof Settings, value: unknown): boolean {
       return typeof value === 'string' && value.length > 0 && value.length <= 64;
     case 'autoArchiveDays':
       return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 365;
+    case 'defaultDueDays':
+      return isDefaultDueDays(value);
     case 'visiblePriorities':
       return Array.isArray(value) && value.every((p) => (PRIORITIES as readonly unknown[]).includes(p));
     case 'hotkey':
@@ -94,6 +96,8 @@ function isValid(key: keyof Settings, value: unknown): boolean {
     case 'widgetEnabled':
     case 'widgetShowDone':
     case 'roadmapAutoScale':
+    case 'taskSortEnabled':
+    case 'taskSortDone':
       return typeof value === 'boolean';
     case 'widgetMode':
       return (WIDGET_MODES as readonly unknown[]).includes(value);
@@ -114,6 +118,8 @@ function isValid(key: keyof Settings, value: unknown): boolean {
           return typeof v === 'number' && v >= ROADMAP_SCALE_MIN && v <= ROADMAP_SCALE_MAX;
         })
       );
+    case 'taskSortRules':
+      return isSortRules(value);
     case 'categoryFilter':
     case 'roadmapCategoryFilter':
       return (
@@ -132,7 +138,9 @@ function assign(settings: Settings, key: keyof Settings, value: unknown): void {
         ? [...new Set(value as string[])]
         : key === 'roadmapScale'
           ? { ...(value as Settings['roadmapScale']) }
-          : value;
+          : key === 'taskSortRules'
+            ? (value as SortRule[]).map(({ field, direction }) => ({ field, direction }))
+            : value;
   (settings as unknown as Record<string, unknown>)[key] = normalized;
 }
 
@@ -143,5 +151,6 @@ function clone(settings: Settings): Settings {
     categoryFilter: [...settings.categoryFilter],
     roadmapCategoryFilter: [...settings.roadmapCategoryFilter],
     roadmapScale: { ...settings.roadmapScale },
+    taskSortRules: settings.taskSortRules.map((r) => ({ ...r })),
   };
 }

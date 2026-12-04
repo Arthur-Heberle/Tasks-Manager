@@ -8,6 +8,8 @@ directories:
   buildResources: resources
 files:
   - out/**
+  # The MCP server ships outside app.asar (see extraResources): a running server must not lock app.asar.
+  - '!out/mcp/**'
   - package.json
   # better-sqlite3 ships prebuilds for every platform: keep only x64 Windows / Linux (see win.files, linux.files).
   - '!**/node_modules/better-sqlite3/prebuilds/{darwin,linuxmusl,linux-arm64,win32-arm64}*'
@@ -15,6 +17,9 @@ extraResources:
   - from: resources
     to: .
     filter: ['*.png']
+  # resources/mcp/mcp.mjs: the MCP server + its own better-sqlite3 (built by electron.vite.mcp.config.ts).
+  - from: out/mcp
+    to: mcp
 asarUnpack:
   - '**/*.node'
 # better-sqlite3 and koffi ship Node-API prebuilds: nothing to compile for Electron.
@@ -23,6 +28,7 @@ nodeGypRebuild: false
 win:
   files:
     - '!**/node_modules/better-sqlite3/prebuilds/linux-x64*'
+    - '!out/mcp/**'
   target:
     - target: nsis
       arch: [x64]
@@ -39,6 +45,7 @@ nsis:
 linux:
   files:
     - '!**/node_modules/better-sqlite3/prebuilds/win32-x64*'
+    - '!out/mcp/**'
   # AppImage runs on any distro (Arch…); .deb installs on Ubuntu / Mint to /opt/TaskBoard.
   target:
     - target: AppImage

@@ -32,6 +32,8 @@ export interface TaskActions {
   restoreTasks(ids: string[]): Promise<Task[] | undefined>;
   /** Moves due dates / milestone dates by whole days. */
   shiftDates(...a: Args<Api['tasks']['shiftDates']>): Promise<boolean>;
+  /** Optimistic: saves these columns' order (e.g. the sorted order, when a hand reorder turns sorting off). */
+  setColumnOrder(columns: Partial<Record<TaskStatus, string[]>>): Promise<boolean>;
 
   createMilestone(...a: Args<Api['milestones']['create']>): Promise<Milestone | undefined>;
   updateMilestone(...a: Args<Api['milestones']['update']>): Promise<Milestone | undefined>;
@@ -146,6 +148,10 @@ export function TaskDataProvider({ api, onError, children }: TaskDataProviderPro
     return {
       createTask: (input) => run(() => api.tasks.create(input)),
       updateTask: (id, patch) => run(() => api.tasks.update(id, patch)),
+      setColumnOrder: (columns) => {
+        setSnapshot((s) => ({ ...s, tasks: applyColumnOrder(s.tasks, columns) }));
+        return ok(() => api.tasks.setColumnOrder(columns));
+      },
       moveTask: (id, status, position) => {
         setSnapshot((s) => ({ ...s, tasks: applyMove(s.tasks, id, status, position) }));
         return run(() => api.tasks.move(id, status, position));
@@ -248,6 +254,22 @@ export function applyMove(tasks: readonly Task[], id: string, status: TaskStatus
   const renumbered = new Map(column.map((t, i) => [t.id, { ...t, position: i }]));
   const source = moving.status === status ? [] : tasks.filter((t) => t.status === moving.status && t.id !== id);
   source.sort((a, b) => a.position - b.position).forEach((t, i) => renumbered.set(t.id, { ...t, position: i }));
+  const order = ['todo', 'doing', 'done'];
+  return tasks
+    .map((t) => renumbered.get(t.id) ?? t)
+    .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || a.position - b.position);
+}
+
+/** Pure mirror of `TaskService.setColumnOrder` for optimistic updates. */
+export function applyColumnOrder(tasks: readonly Task[], columns: Partial<Record<TaskStatus, string[]>>): Task[] {
+  const renumbered = new Map<string, Task>();
+  for (const [status, ids] of Object.entries(columns) as [TaskStatus, string[]][]) {
+    const rank = new Map(ids.map((id, i) => [id, i]));
+    const column = columnTasks(tasks, status);
+    const listed = column.filter((t) => rank.has(t.id)).sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+    const rest = column.filter((t) => !rank.has(t.id));
+    [...listed, ...rest].forEach((t, i) => renumbered.set(t.id, { ...t, position: i }));
+  }
   const order = ['todo', 'doing', 'done'];
   return tasks
     .map((t) => renumbered.get(t.id) ?? t)

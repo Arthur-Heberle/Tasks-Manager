@@ -1,7 +1,7 @@
 {
   "name": "@taskboard/desktop",
   "productName": "TaskBoard",
-  "version": "1.3.0",
+  "version": "1.5.1",
   "description": "TaskBoard: a Kanban board for your tasks, with a desktop widget and Claude Code integration.",
   "author": "Arthur Heberle",
   "homepage": "https://github.com/Arthur-Heberle/Tasks-Manager",
@@ -11,10 +11,10 @@
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
-    "build": "electron-vite build",
+    "build": "electron-vite build && electron-vite build -c electron.vite.mcp.config.ts",
     "start": "electron-vite preview",
-    "dist": "electron-vite build && electron-builder --win --x64 --publish never",
-    "dist:linux": "electron-vite build && electron-builder --linux --x64 --publish never"
+    "dist": "electron-vite build && electron-vite build -c electron.vite.mcp.config.ts && electron-builder --win --x64 --publish never",
+    "dist:linux": "electron-vite build && electron-vite build -c electron.vite.mcp.config.ts && electron-builder --linux --x64 --publish never"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

@@ -1,4 +1,5 @@
 # Tasks-Manager
+- Read @RULES.md to know the rules before anything.
 
 A personal desktop app (Windows and Linux) for managing tasks and TODOs (study, work, personal…) on a
 Kanban board. It stays in the background and can be fully closed whenever you want.
@@ -25,12 +26,20 @@ while the desktop app is closed.
 - **Categories**: a permanent main category **Tasks** plus Study, Work, Personal… (user-defined,
   with colors and an editable short label like `sdy`, shown on cards when the full name doesn't fit) and multi-select filter
   chips. Deleting a category moves its tasks to **Tasks**.
+- **Sorting**: Settings → Sort tasks holds several sort rules at once (priority, due date, title, created, updated,
+  reminder, milestone, subtask progress; rule 1 first, later rules break ties, empty values last). A Sort switch
+  on the Board tab turns it on and off. It applies to the board, the widget and Claude's `list_tasks` (Done only
+  with "Sort Done too"; the Archive is never sorted). Reordering a card by hand saves the sorted order and turns
+  sorting off.
 - **Mark as done** with a square checkbox with rounded corners on every task.
 - **Task details**: title, description (markdown), priority, due date, reminder, and a notes history
   (written by the user or by Claude). Notes also open in a flyout that slides out of the card.
 - **Subtasks**: a checklist inside each task (title, done, one optional note). Cards and the widget show a
   `2/5` counter. Ticking the last subtask completes the task; unticking one on a done task moves it to Doing.
-- **Search**, quick-add (`Ctrl+N`) and full keyboard use.
+- **Search**, quick-add and full keyboard use. The "+" in the Board's add-task field (or `Ctrl+N` / `N`) creates the task
+  and opens it in the side panel to fill in the details.
+- **Default due date**: a task created without a due date (Board, widget, Claude's `create_task`) is due the next day
+  at 09:00. Settings → Default due date changes it: none, or N days after creation.
 - **Archive**: deleting archives a task (with Undo). Done tasks are auto-archived after N days
   (default 7). The Archive view restores or deletes permanently. JSON export of everything.
 - **Theme** follows Windows, with a Light / Dark override.
@@ -58,7 +67,8 @@ while the desktop app is closed.
 ## Install
 
 `npm run dist:desktop` builds `packages/desktop/release/TaskBoard-Setup-<version>.exe`, a one-click, per-user
-installer with no admin prompt. It installs to `%LOCALAPPDATA%\Programs\taskboard` and includes the MCP server.
+installer with no admin prompt. It installs to `%LOCALAPPDATA%\Programs\taskboard` and includes the MCP server
+(`resources\mcp\mcp.mjs`). It must stay outside `app.asar`: a running server would lock the asar and updates would fail.
 See [docs/domains/mcp.md](docs/domains/mcp.md) for how to register it in Claude Code or other agents.
 Uninstalling removes the app **and** `%APPDATA%\TaskBoard` (your tasks). Export them first if you want to keep them.
 Linux: `npm run dist:desktop:linux` (on Linux/WSL) builds the AppImage and .deb. After `npm run release`,

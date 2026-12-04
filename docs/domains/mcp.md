@@ -13,9 +13,9 @@ uses the agent's own subscription, so no API key is needed.
 ## Public contract (MCP tools)
 | Tool | Input | Result |
 |---|---|---|
-| `list_tasks` | `status?`, `category?`, `due_before?`, `search?`, `include_archived?` | tasks |
+| `list_tasks` | `status?`, `category?`, `due_before?`, `search?`, `include_archived?`, `sort?` | tasks |
 | `get_task` | `id` | task + subtasks + notes |
-| `create_task` | `title`, `description?`, `category?`, `priority?`, `due_at?`, `remind_at?` | task |
+| `create_task` | `title`, `description?`, `category?`, `priority?`, `due_at?` (omitted: the app's default due date; `null`: none), `remind_at?` | task |
 | `update_task` | `id`, any editable fields | task |
 | `move_task` | `id`, `status` | task |
 | `complete_task` | `id` | task |
@@ -33,6 +33,10 @@ uses the agent's own subscription, so no API key is needed.
 `category` inputs accept a category name (case-insensitive). `milestone` inputs accept a milestone id or title
 (case-insensitive). `list_tasks`, `create_task` and `update_task` take `milestone?` (`null` unlinks in `update_task`).
 Tasks show `milestone` (title) and `milestone_id`.
+
+`create_task` without `due_at` uses the desktop app's "Default due date" setting (`defaultDueDays` in `settings.json`
+next to the database, read on every call; missing or invalid → 1 day): N days after creation at 09:00 local, or no
+due date when the setting is none. `due_at: null` always creates an undated task.
 
 ## Permissions (required)
 Claude may add, edit, manage, complete and delete tasks, but **only with the user's
@@ -60,16 +64,31 @@ How it is enforced (Claude Code; other agents: see [Agents and approvals](#agent
 ## Registration (once, user scope)
 
 ### Installed app (recommended)
-The installer ships the server inside the app (`out/main/mcp.js`, bundled from this package). It runs as plain Node
+The installer ships the server with the app (`resources\mcp\mcp.mjs`, bundled from this package). It runs as plain Node
 with TaskBoard's own executable, so **no Node.js install is needed**. Every agent uses the same three values:
 
 | Installed with | command | args |
 |---|---|---|
-| Windows installer | `C:\Users\<you>\AppData\Local\Programs\taskboard\TaskBoard.exe` | `C:\Users\<you>\AppData\Local\Programs\taskboard\resources\app.asar\out\main\mcp.js` |
-| Linux .deb | `/opt/TaskBoard/taskboard` | `/opt/TaskBoard/resources/app.asar/out/main/mcp.js` |
-| Linux AppImage | `/home/<you>/Applications/taskboard-app/taskboard` | `/home/<you>/Applications/taskboard-app/resources/app.asar/out/main/mcp.js` |
+| Windows installer | `C:\Users\<you>\AppData\Local\Programs\taskboard\TaskBoard.exe` | `C:\Users\<you>\AppData\Local\Programs\taskboard\resources\mcp\mcp.mjs` |
+| Linux .deb | `/opt/TaskBoard/taskboard` | `/opt/TaskBoard/resources/mcp/mcp.mjs` |
+| Linux AppImage | `/home/<you>/Applications/taskboard-app/taskboard` | `/home/<you>/Applications/taskboard-app/resources/mcp/mcp.mjs` |
 
 env: `ELECTRON_RUN_AS_NODE=1`.
+
+It lives **outside `app.asar`** on purpose: agents keep the server running, and a process that loaded anything from
+`app.asar` keeps that file locked, so a Windows update fails with *"Failed to uninstall old application files: 2"*.
+`packages/desktop/electron.vite.mcp.config.ts` builds it into `out/mcp` (everything bundled, plus its own copy of
+`better-sqlite3` with the one native prebuild); electron-builder ships that as `extraResources` → `resources/mcp/`. A
+build guard fails if the bundle imports anything else. `npm run check:mcp` (run by `npm run release` and CI) starts
+the packaged server, calls its tools and, on Windows, checks that every file of the app can be renamed while it runs.
+
+**Updating from 1.5.0 or earlier.** Up to 1.5.0 the server was `resources\app.asar\out\main\mcp.js`. That path is now
+a stub that prints the new path and exits. To update:
+1. Close every Claude Code / Claude Desktop / other agent session that uses TaskBoard (or end the `TaskBoard.exe`
+   processes that run `mcp.js`). The 1.5.0 updater can't replace the app while one of them runs.
+2. Update (in-app restart or the installer).
+3. Register again: `claude mcp remove --scope user taskboard`, then the `claude mcp add` command below (other agents:
+   change the path in their config).
 
 It speaks standard MCP over stdio, so any MCP client can use it. The installer doesn't edit any agent config.
 JSON and TOML configs don't expand `~`, `$HOME` or `%LOCALAPPDATA%`: write the full path with your user folder name.
@@ -100,7 +119,8 @@ of them ran a write without asking until configured:
 
 "Tested" means checked on 2026-12-04 against a test database (`TASKBOARD_DB_PATH`): a read tool ran, and a write ran
 or was blocked as listed. Codex 0.172 (`codex exec`), Copilot CLI 1.0.119 (`copilot -p`), OpenCode 1.19.6
-(`opencode run`), Claude Code 2.1.335 (`claude -p`).
+(`opencode run`), Claude Code 2.1.335 (`claude -p`). Codex was re-run (read ok, write blocked) against the
+packaged 1.5.1 Linux build: `linux-unpacked/taskboard` + `resources/mcp/mcp.mjs`.
 
 #### Claude Code
 ```
@@ -269,4 +289,12 @@ Doing, do it, add a note, mark it done. Every write still asks for approval. Its
 ## Decisions
 - `delete_task` archives only. No restore or purge through MCP.
 - `list_tasks` can include archived tasks with `include_archived`.
+- `list_tasks` order (v1.4.0):
+  - Tasks are always grouped by status.
+  - Inside each status, the order is the user's saved sort, read on every call from `settings.json` next to the
+    database (`taskSortEnabled`, `taskSortRules`; Done only with `taskSortDone`). Otherwise it is board position.
+  - Claude may pass `sort: [{ field, direction }]` to override the saved sort. The override applies to every status,
+    Done included.
+  - A missing or corrupt settings file gives the default order.
+  - "Top Doing task" therefore means the top of the user's sorted Doing column.
 - `/next-task` is added as a user-scope skill.

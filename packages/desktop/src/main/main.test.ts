@@ -40,6 +40,8 @@ describe('settings store', () => {
     const store = createSettingsStore(file);
     expect(() => store.set({ theme: 'pink' as never })).toThrow(/Invalid value for theme/);
     expect(() => store.set({ autoArchiveDays: 0 })).toThrow(/autoArchiveDays/);
+    expect(() => store.set({ defaultDueDays: -1 })).toThrow(/defaultDueDays/);
+    expect(() => store.set({ defaultDueDays: 1.5 })).toThrow(/defaultDueDays/);
     expect(() => store.set({ switcher: 'tabs', nope: 1 } as never)).toThrow(/Unknown setting/);
     expect(store.get()).toEqual(DEFAULT_SETTINGS);
   });
@@ -64,6 +66,35 @@ describe('settings store', () => {
     store.set({ roadmapAutoScale: false });
     expect(createSettingsStore(file).get().roadmapAutoScale).toBe(false);
     expect(() => store.set({ roadmapAutoScale: 'yes' as never })).toThrow(/roadmapAutoScale/);
+  });
+
+  it('saves sort rules (copied, extra keys dropped) and rejects invalid ones', () => {
+    const file = join(dir, 'settings.json');
+    const store = createSettingsStore(file);
+    expect(store.get()).toMatchObject({ taskSortEnabled: false, taskSortRules: [], taskSortDone: false });
+    const rules = [
+      { field: 'priority', direction: 'asc', extra: 1 },
+      { field: 'dueAt', direction: 'desc' },
+    ] as never;
+    store.set({ taskSortEnabled: true, taskSortRules: rules, taskSortDone: true });
+    const saved = createSettingsStore(file).get();
+    expect(saved).toMatchObject({ taskSortEnabled: true, taskSortDone: true });
+    expect(saved.taskSortRules).toEqual([
+      { field: 'priority', direction: 'asc' },
+      { field: 'dueAt', direction: 'desc' },
+    ]);
+    store.get().taskSortRules[0]!.direction = 'desc';
+    expect(store.get().taskSortRules[0]!.direction).toBe('asc');
+    expect(() => store.set({ taskSortRules: [{ field: 'category', direction: 'asc' }] as never })).toThrow(/taskSortRules/);
+    expect(() =>
+      store.set({
+        taskSortRules: [
+          { field: 'title', direction: 'asc' },
+          { field: 'title', direction: 'desc' },
+        ],
+      }),
+    ).toThrow(/taskSortRules/);
+    expect(() => store.set({ taskSortEnabled: 'on' as never })).toThrow(/taskSortEnabled/);
   });
 
   it('ignores a corrupt file and invalid keys in it', () => {
@@ -165,6 +196,19 @@ describe('ipc', () => {
       expect(MUTATING_METHODS.has(m)).toBe(true);
     }
     expect(MUTATING_METHODS.has('milestones.list')).toBe(false);
+  });
+
+  it('tasks.create without a due date uses the default due date setting; null stays undated', async () => {
+    const { api } = setup();
+    const now = new Date();
+    const at9 = (days: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 9).toISOString();
+    expect((await api.tasks.create({ title: 'default' })).dueAt).toBe(at9(1));
+    expect((await api.tasks.create({ title: 'none', dueAt: null })).dueAt).toBeNull();
+    expect((await api.tasks.create({ title: 'own', dueAt: at9(5) })).dueAt).toBe(at9(5));
+    await api.app.setSettings({ defaultDueDays: 0 });
+    expect((await api.tasks.create({ title: 'today' })).dueAt).toBe(at9(0));
+    await api.app.setSettings({ defaultDueDays: null });
+    expect((await api.tasks.create({ title: 'off' })).dueAt).toBeNull();
   });
 
   it('snapshot splits archived tasks and counts notes', async () => {

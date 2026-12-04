@@ -57,6 +57,27 @@ describe('widget ordering', () => {
     ]);
     expect(widgetSections([])).toEqual([]);
   });
+
+  it('with a sort on, sorted sections follow the rules; Done only with sortDone', () => {
+    const list = [
+      task({ title: 'b', priority: 'low' }),
+      task({ title: 'a', priority: 'high', dueAt: '2026-12-09T09:00:00.000Z' }),
+      task({ title: 'c', priority: 'med', dueAt: '2026-12-02T09:00:00.000Z' }),
+      task({ title: 'done-low', status: 'done', priority: 'low', completedAt: '2026-12-01T09:00:00.000Z' }),
+      task({ title: 'done-high', status: 'done', priority: 'high', completedAt: '2026-12-01T08:00:00.000Z' }),
+    ];
+    const ctx = { milestoneDates: {}, subtaskCounts: {} };
+    const rules = [{ field: 'priority', direction: 'asc' }] as const;
+    const titles = (sortDone: boolean) =>
+      widgetSections(list, { rules: [...rules], sortDone }, ctx).map((s) => s.tasks.map((t) => t.title));
+    expect(titles(false)).toEqual([['a', 'c', 'b'], ['done-low', 'done-high']]);
+    expect(titles(true)).toEqual([['a', 'c', 'b'], ['done-high', 'done-low']]);
+    // No sort: today's order (soonest due first, newest done first).
+    expect(widgetSections(list, null, ctx).map((s) => s.tasks.map((t) => t.title))).toEqual([
+      ['c', 'a', 'b'],
+      ['done-low', 'done-high'],
+    ]);
+  });
 });
 
 describe('widget UI', () => {

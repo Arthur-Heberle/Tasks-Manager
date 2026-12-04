@@ -1,3 +1,4 @@
+import { SORT_FIELDS, type SortField, type SortRule } from '@taskboard/core/sort';
 import { useEffect, useState } from 'react';
 import {
   SWITCHERS,
@@ -77,6 +78,7 @@ export function SettingsPopover({ anchor, onClose }: { anchor: HTMLElement; onCl
             {t.settings.days}
           </label>
         </fieldset>
+        <DefaultDueField />
         <HotkeyField />
         <fieldset>
           <legend>{t.settings.widgetMode}</legend>
@@ -117,10 +119,178 @@ export function SettingsPopover({ anchor, onClose }: { anchor: HTMLElement; onCl
             })}
           </div>
         </fieldset>
+        <SortField />
         <UpdatesField />
         <AppField />
       </div>
     </Popover>
+  );
+}
+
+/**
+ * Due date given to a task created without one: none, or N days after creation at 09:00 (0 = same day).
+ * Unticking keeps the number typed, so ticking again brings it back.
+ */
+function DefaultDueField() {
+  const { settings, update } = useSettings();
+  const on = settings.defaultDueDays !== null;
+  const [days, setDays] = useState(String(settings.defaultDueDays ?? 1));
+  useEffect(() => {
+    if (settings.defaultDueDays !== null) setDays(String(settings.defaultDueDays));
+  }, [settings.defaultDueDays]);
+
+  const parsed = (value: string) => {
+    const n = Number(value);
+    return value.trim() !== '' && Number.isInteger(n) && n >= 0 && n <= 365 ? n : null;
+  };
+  const saveDays = () => {
+    const n = parsed(days);
+    if (n === null) setDays(String(settings.defaultDueDays ?? 1));
+    else if (n !== settings.defaultDueDays) void update({ defaultDueDays: n });
+  };
+
+  return (
+    <fieldset>
+      <legend>{t.settings.defaultDue}</legend>
+      <div className="settings__due">
+        <label className="settings__check">
+          <input
+            type="checkbox"
+            checked={on}
+            onChange={(e) => void update({ defaultDueDays: e.target.checked ? (parsed(days) ?? 1) : null })}
+          />
+          {t.settings.defaultDueOn}
+        </label>
+        <label className="settings__days">
+          <input
+            className="input"
+            type="number"
+            min={0}
+            max={365}
+            value={days}
+            disabled={!on}
+            aria-label={t.settings.defaultDueDays}
+            onChange={(e) => setDays(e.target.value)}
+            onBlur={saveDays}
+            onKeyDown={(e) => e.key === 'Enter' && saveDays()}
+          />
+          {t.settings.defaultDueDays}
+        </label>
+        <p className="muted settings__hint">{t.settings.defaultDueHint}</p>
+      </div>
+    </fieldset>
+  );
+}
+
+/**
+ * Sort rules: rule 1 decides first, later ones break ties. Each row: field, direction, ↑, ↓, ×.
+ * A field can be used once. The on/off switch is the same setting as the Board's Sort switch.
+ */
+function SortField() {
+  const { settings, update } = useSettings();
+  const rules = settings.taskSortRules;
+  const save = (next: SortRule[]) => void update({ taskSortRules: next });
+  const unused = SORT_FIELDS.filter((f) => !rules.some((r) => r.field === f));
+  const swap = (i: number, j: number) => {
+    const next = [...rules];
+    [next[i], next[j]] = [next[j]!, next[i]!];
+    save(next);
+  };
+  const replace = (i: number, rule: SortRule) => save(rules.map((r, k) => (k === i ? rule : r)));
+
+  return (
+    <fieldset>
+      <legend>{t.sort.title}</legend>
+      <div className="settings__sort">
+        <label className="settings__check">
+          <input
+            type="checkbox"
+            checked={settings.taskSortEnabled && rules.length > 0}
+            disabled={rules.length === 0}
+            onChange={(e) => void update({ taskSortEnabled: e.target.checked })}
+          />
+          {t.sort.enabled}
+        </label>
+        {rules.length > 0 && (
+          <ol className="sort-rules">
+            {rules.map((rule, i) => (
+              <li key={rule.field} className="sort-rule" aria-label={t.sort.rule(i + 1)}>
+                <select
+                  className="input input--sm"
+                  aria-label={`${t.sort.rule(i + 1)}: ${t.sort.field}`}
+                  value={rule.field}
+                  onChange={(e) => replace(i, { ...rule, field: e.target.value as SortField })}
+                >
+                  {[rule.field, ...unused].map((f) => (
+                    <option key={f} value={f}>
+                      {t.sort.fields[f]}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="btn btn--sm sort-rule__dir"
+                  title={t.sort.directions[rule.field][rule.direction === 'asc' ? 'desc' : 'asc']}
+                  onClick={() => replace(i, { ...rule, direction: rule.direction === 'asc' ? 'desc' : 'asc' })}
+                >
+                  {t.sort.directions[rule.field][rule.direction]}
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn icon-btn--sm"
+                  aria-label={`${t.sort.up} (${i + 1})`}
+                  disabled={i === 0}
+                  onClick={() => swap(i, i - 1)}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn icon-btn--sm"
+                  aria-label={`${t.sort.down} (${i + 1})`}
+                  disabled={i === rules.length - 1}
+                  onClick={() => swap(i, i + 1)}
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn icon-btn--sm"
+                  aria-label={`${t.sort.remove} (${i + 1})`}
+                  onClick={() => save(rules.filter((_, k) => k !== i))}
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ol>
+        )}
+        <div className="settings__sort-actions">
+          <button
+            type="button"
+            className="btn btn--sm"
+            disabled={unused.length === 0}
+            onClick={() => {
+              const field = unused[0]!;
+              const next = [...rules, { field, direction: 'asc' as const }];
+              // The first rule switches sorting on: that is why you add one.
+              void update(rules.length === 0 ? { taskSortRules: next, taskSortEnabled: true } : { taskSortRules: next });
+            }}
+          >
+            {t.sort.addRule}
+          </button>
+          <label className="settings__check">
+            <input
+              type="checkbox"
+              checked={settings.taskSortDone}
+              onChange={(e) => void update({ taskSortDone: e.target.checked })}
+            />
+            {t.sort.sortDone}
+          </label>
+        </div>
+        <p className="muted settings__hint">{t.sort.help}</p>
+      </div>
+    </fieldset>
   );
 }
 
