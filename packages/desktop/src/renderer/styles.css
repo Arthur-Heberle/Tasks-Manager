@@ -2488,22 +2488,77 @@ button {
 /* ---------- settings ---------- */
 
 .settings {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 20px;
+  height: min(480px, calc(100vh - 140px));
+}
+
+.settings__nav {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  width: 300px;
+  gap: 2px;
+  padding-right: 12px;
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
 }
 
-.settings fieldset {
+.settings__nav-item {
   border: 0;
-  margin: 0;
-  padding: 0;
+  background: none;
+  color: var(--muted);
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: var(--r-ctl);
 }
 
-.settings legend {
-  padding: 0;
-  margin-bottom: 6px;
+.settings__nav-item:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+
+.settings__nav-item[aria-current='page'] {
+  color: var(--ink);
+  background: var(--lane);
+  font-weight: 600;
+}
+
+.settings__nav-item:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.settings__pane {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  padding-right: 4px;
+  overflow-y: auto;
+}
+
+.settings__heading {
+  margin: 0;
+  font: 600 14px/1.3 var(--font-display);
+  color: var(--ink);
+}
+
+.settings__field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--ink-2);
+}
+
+.settings__field + .settings__field {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.settings__label {
   font-size: 12px;
+  font-weight: 600;
   color: var(--muted);
 }
 
@@ -2516,12 +2571,6 @@ button {
 
 .settings__days .input {
   width: 72px;
-}
-
-.settings__due {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .settings__prios {
@@ -2539,34 +2588,31 @@ button {
   margin: 0;
 }
 
-.settings__app {
+.settings__command {
   display: flex;
-  flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  color: var(--ink-2);
+  width: 100%;
 }
 
-.settings__quit {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  font-size: 12px;
-}
-
-.settings__sort {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  color: var(--ink-2);
+.settings__command code {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--lane);
+  color: var(--ink);
+  font: 12px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
 }
 
 .sort-rules {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2574,9 +2620,15 @@ button {
 
 .sort-rule {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto auto;
+  grid-template-columns: 16px minmax(0, 1fr) auto auto auto auto;
   align-items: center;
   gap: 4px;
+}
+
+.sort-rule__n {
+  font-size: 12px;
+  color: var(--faint);
+  text-align: center;
 }
 
 .sort-rule .input {
@@ -2599,6 +2651,7 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  width: 100%;
 }
 
 .settings__hint {
@@ -2606,27 +2659,28 @@ button {
   font-size: 12px;
 }
 
-/* Board toolbar: sort on/off */
-.sort-switch {
+/* On/off switch (Settings, Board toolbar) */
+.switch {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 28px;
-  margin-left: auto;
+  min-height: 28px;
   padding: 0 4px;
   border: 0;
   background: none;
   color: var(--ink-2);
   font-size: 13px;
+  text-align: left;
 }
 
-.sort-switch:disabled {
+.switch:disabled {
   opacity: 0.45;
   cursor: default;
 }
 
-.sort-switch__track {
+.switch__track {
   position: relative;
+  flex: none;
   width: 28px;
   height: 16px;
   border-radius: 8px;
@@ -2634,7 +2688,7 @@ button {
   transition: background 0.15s;
 }
 
-.sort-switch__thumb {
+.switch__thumb {
   position: absolute;
   top: 2px;
   left: 2px;
@@ -2645,18 +2699,24 @@ button {
   transition: transform 0.15s;
 }
 
-.sort-switch.is-on .sort-switch__track {
+.switch.is-on .switch__track {
   background: var(--ink);
 }
 
-.sort-switch.is-on .sort-switch__thumb {
+.switch.is-on .switch__thumb {
   transform: translateX(12px);
 }
 
-.sort-switch:focus-visible {
+.switch:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
   border-radius: var(--r-ctl);
+}
+
+/* Board toolbar: sort on/off */
+.sort-switch {
+  height: 28px;
+  margin-left: auto;
 }
 
 .settings__hotkey {
@@ -2677,7 +2737,7 @@ button {
 }
 
 .settings__error {
-  margin: 6px 0 0;
+  margin: 0;
   font-size: 12px;
   color: var(--danger);
 }

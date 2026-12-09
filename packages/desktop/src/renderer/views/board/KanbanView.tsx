@@ -19,6 +19,7 @@ import { t } from '../../app/strings.js';
 import { FilterChips } from '../shared/FilterChips.js';
 import { filterTasks } from '../shared/filters.js';
 import { activeSort, displayColumn, isSorted, sortContext } from '../shared/sorting.js';
+import { Switch } from '../shared/Switch.js';
 import { TaskCard } from '../shared/TaskCard.js';
 import { columnTasks, useTaskData } from '../useTaskData.js';
 import { useViewState } from '../viewState.js';
@@ -231,20 +232,15 @@ function SortSwitch() {
   const noRules = settings.taskSortRules.length === 0;
   const on = settings.taskSortEnabled && !noRules;
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      className={`sort-switch${on ? ' is-on' : ''}`}
+    <Switch
+      checked={on}
+      className="sort-switch"
       disabled={noRules}
       title={noRules ? t.sort.noRules : on ? t.sort.switchOffHint : t.sort.switchOnHint}
-      onClick={() => void update({ taskSortEnabled: !on })}
+      onChange={(next) => void update({ taskSortEnabled: next })}
     >
-      <span className="sort-switch__track" aria-hidden="true">
-        <span className="sort-switch__thumb" />
-      </span>
       {t.sort.switchLabel}
-    </button>
+    </Switch>
   );
 }
 

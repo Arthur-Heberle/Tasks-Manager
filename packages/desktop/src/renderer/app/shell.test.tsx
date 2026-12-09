@@ -37,10 +37,11 @@ describe('hotkey recording', () => {
     expect(acceleratorFromEvent(key('KeyK'))).toBeNull();
   });
 
-  it('the settings popover records and saves a new hotkey, and shows conflicts', async () => {
+  it('Settings records and saves a new hotkey, and shows conflicts', async () => {
     fake.takenHotkeys.add('Alt+X');
     render(<App api={fake.api} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Settings sections' })).getByRole('button', { name: 'System' }));
     const field = screen.getByRole('button', { name: /Show\/hide hotkey: Ctrl\+Alt\+Space/ });
 
     await userEvent.click(field);
@@ -61,6 +62,7 @@ describe('hotkey recording', () => {
   it('pauses the global hotkey while recording, so pressing the current combo records it', async () => {
     render(<App api={fake.api} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Settings sections' })).getByRole('button', { name: 'System' }));
     const field = screen.getByRole('button', { name: /Show\/hide hotkey/ });
 
     await userEvent.click(field);
@@ -80,6 +82,7 @@ describe('widget mode in settings', () => {
   it('switches between on-desktop and always-on-top', async () => {
     render(<App api={fake.api} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Settings sections' })).getByRole('button', { name: 'Widget' }));
     const onTop = screen.getByRole('button', { name: 'Always on top' });
     expect(screen.getByRole('button', { name: 'On desktop' })).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(onTop);

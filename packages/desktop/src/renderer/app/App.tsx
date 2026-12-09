@@ -8,7 +8,7 @@ import { isTyping } from '../views/shared/keyboard.js';
 import type { ViewDefinition } from '../views/types.js';
 import { TaskDataProvider, useTaskData } from '../views/useTaskData.js';
 import { ViewStateProvider, useViewState } from '../views/viewState.js';
-import { SettingsPopover } from './SettingsPopover.js';
+import { SettingsDialog } from './SettingsDialog.js';
 import { SettingsProvider, useSettings } from './settings.js';
 import { t } from './strings.js';
 import { ToastProvider, useToast } from './toast.js';
@@ -45,7 +45,7 @@ function Shell({ api, views }: { api: TaskBoardApi; views: readonly ViewDefiniti
   const view = findView(settings.lastView, views);
   const View = view.component;
   const searchRef = useRef<HTMLInputElement>(null);
-  const [settingsAnchor, setSettingsAnchor] = useState<HTMLElement | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Ctrl+F or "/" focuses search.
   useEffect(() => {
@@ -158,7 +158,7 @@ function Shell({ api, views }: { api: TaskBoardApi; views: readonly ViewDefiniti
               className="icon-btn"
               aria-label={t.settings.title}
               title={t.settings.title}
-              onClick={(e) => setSettingsAnchor(settingsAnchor ? null : e.currentTarget)}
+              onClick={() => setSettingsOpen(true)}
             >
               <Icon name="sliders" />
             </button>
@@ -180,7 +180,7 @@ function Shell({ api, views }: { api: TaskBoardApi; views: readonly ViewDefiniti
         </main>
       </div>
       <DetailDrawer />
-      {settingsAnchor && <SettingsPopover anchor={settingsAnchor} onClose={() => setSettingsAnchor(null)} />}
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
     </div>
   );
 }

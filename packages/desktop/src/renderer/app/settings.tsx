@@ -14,7 +14,7 @@ interface SettingsContextValue {
   /** In-app updates (status, check now, restart to update). */
   updates: Pick<UpdatesApi, 'getUpdateStatus' | 'checkForUpdates' | 'installUpdate'>;
   /** Widget on/off, start at login and Quit (the tray's options, for desktops without a tray). */
-  shell: Pick<UpdatesApi, 'getSettings' | 'toggleWidget' | 'getAutoStart' | 'setAutoStart' | 'quit'>;
+  shell: Pick<UpdatesApi, 'getSettings' | 'toggleWidget' | 'getAutoStart' | 'setAutoStart' | 'quit' | 'getMcpCommand'>;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);

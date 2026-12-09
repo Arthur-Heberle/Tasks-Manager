@@ -26,7 +26,7 @@ while the desktop app is closed.
 - **Categories**: a permanent main category **Tasks** plus Study, Work, Personal… (user-defined,
   with colors and an editable short label like `sdy`, shown on cards when the full name doesn't fit) and multi-select filter
   chips. Deleting a category moves its tasks to **Tasks**.
-- **Sorting**: Settings → Sort tasks holds several sort rules at once (priority, due date, title, created, updated,
+- **Sorting**: Settings → Sorting holds several sort rules at once (priority, due date, title, created, updated,
   reminder, milestone, subtask progress; rule 1 first, later rules break ties, empty values last). A Sort switch
   on the Board tab turns it on and off. It applies to the board, the widget and Claude's `list_tasks` (Done only
   with "Sort Done too"; the Archive is never sorted). Reordering a card by hand saves the sorted order and turns
@@ -39,10 +39,12 @@ while the desktop app is closed.
 - **Search**, quick-add and full keyboard use. The "+" in the Board's add-task field (or `Ctrl+N` / `N`) creates the task
   and opens it in the side panel to fill in the details.
 - **Default due date**: a task created without a due date (Board, widget, Claude's `create_task`) is due the next day
-  at 09:00. Settings → Default due date changes it: none, or N days after creation.
+  at 09:00. Settings → Tasks → Default due date changes it: none, or N days after creation.
 - **Archive**: deleting archives a task (with Undo). Done tasks are auto-archived after N days
   (default 7). The Archive view restores or deletes permanently. JSON export of everything.
 - **Theme** follows Windows, with a Light / Dark override.
+- **Settings**: a dialog with sections (Appearance, Tasks, Sorting, Widget, System, Claude / MCP, Updates).
+  Claude / MCP shows the `claude mcp add` command for the installed app, with a Copy button.
 - **Runs in the background**:
   - Tray icon with Show/Hide, New task, Widget on/off and **Quit**.
   - Closing the window hides it to the tray. Quit exits completely, so it uses no RAM.

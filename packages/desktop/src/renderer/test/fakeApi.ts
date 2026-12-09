@@ -3,6 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHandlers, dispatch, type IpcDeps } from '../../main/ipc.js';
+import type { McpLocation } from '../../main/mcp-command.js';
 import { SettingsError, createSettingsStore } from '../../main/settings.js';
 import { ApiError, buildApi, type TaskBoardApi } from '../../shared/api.js';
 
@@ -28,6 +29,8 @@ export interface FakeApi {
   autoStart: { available: boolean; enabled: boolean };
   /** Number of `app.quit` calls. */
   quits: number;
+  /** The installed app's MCP server behind `app.getMcpCommand`; null = dev run (unavailable). */
+  mcp: McpLocation | null;
 }
 
 /**
@@ -53,6 +56,11 @@ export function createFakeApi(): FakeApi {
     hotkeyPauses: [],
     autoStart: { available: true, enabled: true },
     quits: 0,
+    mcp: {
+      kind: 'installed',
+      exe: 'C:\\Users\\me\\AppData\\Local\\Programs\\taskboard\\TaskBoard.exe',
+      script: 'C:\\Users\\me\\AppData\\Local\\Programs\\taskboard\\resources\\mcp\\mcp.mjs',
+    },
     external(fn) {
       const value = fn(board);
       emitDataChanged();
@@ -82,6 +90,9 @@ export function createFakeApi(): FakeApi {
     },
     quit: () => {
       fake.quits++;
+    },
+    get mcp() {
+      return fake.mcp ?? undefined;
     },
   };
   const handlers = createHandlers(deps);

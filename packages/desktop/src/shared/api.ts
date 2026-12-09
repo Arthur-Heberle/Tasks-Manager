@@ -217,6 +217,18 @@ export interface ApiMethods {
   'app.setAutoStart': (enabled: boolean) => AutoStartStatus;
   /** Exits the app completely (like tray → Quit). */
   'app.quit': () => void;
+  /** The `claude mcp add` command for this installed app (Settings → Claude / MCP). */
+  'app.getMcpCommand': () => McpCommand;
+}
+
+export interface McpCommand {
+  /**
+   * `ready`: `command` registers this installed app. `dev`: no installed server to point at.
+   * `appimage`: its files move on every run, so it must be extracted first (see docs/domains/mcp.md).
+   */
+  state: 'ready' | 'dev' | 'appimage';
+  /** Empty unless `ready`. */
+  command: string;
 }
 
 export interface AutoStartStatus {
@@ -281,6 +293,7 @@ export const API_METHODS: readonly ApiMethod[] = [
   'app.getAutoStart',
   'app.setAutoStart',
   'app.quit',
+  'app.getMcpCommand',
   ...MUTATING_METHODS,
 ];
 

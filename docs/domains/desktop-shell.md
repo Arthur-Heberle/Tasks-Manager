@@ -7,9 +7,12 @@ between UI and core services.
 ## Responsibilities
 - Create the main window (board-ui) and the widget window.
 - **Tray icon** menu: Show/Hide, New task, Widget on/off, Start with Windows / Start at login (toggle), Quit.
-  Settings → **App** repeats Widget on/off, Start at login and Quit (`app.toggleWidget`, `app.getAutoStart` /
-  `app.setAutoStart`, `app.quit`), because some Linux desktops (plain GNOME, WSL) show no tray icon. Electron
-  can't tell whether a tray is shown, so they're always there; the popover loads their state each time it opens.
+  Settings repeats Widget on/off (**Widget**), Start at login and Quit (**System**) (`app.toggleWidget`,
+  `app.getAutoStart` / `app.setAutoStart`, `app.quit`), because some Linux desktops (plain GNOME, WSL) show no tray
+  icon. Electron can't tell whether a tray is shown, so they're always there; each section loads their state when shown.
+- **Settings dialog** (1.6.0): a modal with sections on the left (Appearance, Tasks, Sorting, Widget, System,
+  Claude / MCP, Updates) and the chosen one on the right; only that section is mounted. It opens on Appearance and
+  closes with Esc or a click outside. On/off options are switches (`views/shared/Switch.tsx`, also the Board's Sort switch).
 - **Close = hide** to tray. **Quit** exits the process completely.
 - **Low-RAM tray mode:** when the main window is hidden, it is **destroyed** (not just hidden)
   to free memory (target about 60–80 MB in the tray). Showing it again (hotkey or tray) re-creates
@@ -44,6 +47,10 @@ Typed in `packages/desktop/src/shared/api.ts`.
 - `app.openTask(id)`: shows the main window with that task's drawer open (widget click) (session 3)
 - `app.setHotkey(accelerator)` → settings. Registers first; rejects with `ValidationError` when the combo
   is invalid or taken, and the old hotkey stays. `app.setSettings` refuses the `hotkey` key (session 3)
+- `app.getMcpCommand()` (1.6.0) → `{ state, command }`: the `claude mcp add` command for this install, built in main
+  from `process.execPath` and `process.resourcesPath` (`main/mcp-command.ts`), shown in Settings → **Claude / MCP** with
+  a Copy button. `state` is `dev` outside the installed app (no command) and `appimage` for an AppImage, whose files are
+  mounted at a new path on every run (Settings then points to the extract steps in [mcp](mcp.md)).
 - `app.pauseHotkey(paused)` (session 4): unregisters the global hotkey while Settings records a new one, so
   pressing the current combo is recorded instead of hiding the window. `false` re-registers it (the new combo if one
   was saved meanwhile). Main also resumes it whenever the main window is hidden.
@@ -164,7 +171,7 @@ in main on startup, then every hour, and whenever settings change. It only runs 
 - `contextIsolation` on, `nodeIntegration` off.
 
 ## Decisions (session 3)
-- The hotkey is configurable in the Settings popover (records a combo; needs Ctrl, Alt or Win plus one key).
+- The hotkey is configurable in Settings → System (records a combo; needs Ctrl, Alt or Win plus one key).
   A combo that can't be registered is rejected and the old one stays. If the saved hotkey can't be
   registered on startup, one notification says so.
 - "Start with Windows" is **on** by default: the first run of the installed app registers it (`--hidden`).

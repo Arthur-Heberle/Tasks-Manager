@@ -22,7 +22,7 @@ Setting `widgetMode` (see [desktop-shell](desktop-shell.md)):
   window and above the wallpaper. It shows when everything is minimized, survives Win+D, and has
   no taskbar entry. Same card look as always-on-top mode (not transparent).
 - **`always-on-top`**: the current behavior, unchanged. It is also the fallback when desktop mode fails.
-- Switched from the widget header menu and the Settings popover. The change applies immediately:
+- Switched from the widget header menu and Settings → Widget. The change applies immediately:
   the widget window is re-created in the new mode with the same bounds.
 
 ### Known limitations (on-desktop)
@@ -69,7 +69,7 @@ Setting `widgetMode` (see [desktop-shell](desktop-shell.md)):
 - Session 4: with no saved position, on-desktop opens at the **bottom-right** of the primary work area (always-on-top
   stays top-right). Both modes share one saved position.
 - Session 4: the mode is switched from a **⋯ menu** in the widget header ("Position": On desktop / Always on top)
-  and from the Settings popover.
+  and from Settings → Widget.
 - Session 4: quick-add works on the desktop layer (verified live), so the input is kept in both modes.
 - Session 4: the widget shows **all categories** (header "All tasks"), with the short category label on each row.
   It ignores the main window's filter chips. Quick-add still adds to **Tasks** / To do.

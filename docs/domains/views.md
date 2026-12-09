@@ -34,7 +34,7 @@ without changing existing ones.
 - Shared blocks in `views/shared/`: `TaskCard`, `Checkbox` (rounded square), `FilterChips` (+ category
   menu and Manage dialog), `DetailDrawer`, `NotesPanel`, `NotesFlyout` (slides out of the card's
   right edge, or the left one when there's no room), `Markdown` (view + editor with live preview, no raw
-  HTML), `Dialog` (modal + in-app confirm), `Popover`, `dates`, `filters`.
+  HTML), `Dialog` (modal + in-app confirm), `Popover`, `Switch` (on/off), `dates`, `filters`.
 - The switcher is tabs (default) or an icon sidebar (`settings.switcher`). The last view is saved in
   `settings.lastView`.
 - All UI text is in `app/strings.ts`.

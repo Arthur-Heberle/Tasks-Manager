@@ -18,6 +18,7 @@ import { startDataWatch, type DataWatch } from './data-watch.js';
 import { createHotkey, type Hotkey } from './hotkey.js';
 import { createHandlers, dispatch, type IpcDeps } from './ipc.js';
 import { MainWindow } from './main-window.js';
+import { mcpLocation } from './mcp-command.js';
 import { startRemindersRunner, type RemindersRunner } from './reminders-runner.js';
 import { createSettingsStore, type SettingsStore } from './settings.js';
 import { createTray, type AppTray } from './tray.js';
@@ -264,6 +265,13 @@ function start(): void {
     },
   };
   deps.quit = quit;
+  if (app.isPackaged) {
+    deps.mcp = mcpLocation({
+      execPath: process.execPath,
+      resourcesPath: process.resourcesPath,
+      appImage: process.env.APPIMAGE,
+    });
+  }
 
   reminders = startRemindersRunner({
     board,

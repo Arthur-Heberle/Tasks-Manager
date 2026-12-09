@@ -12,6 +12,7 @@ import {
 import { isValidAccelerator } from '../shared/hotkey.js';
 import { SettingsError, type SettingsStore } from './settings.js';
 import type { AutoStart } from './autostart.js';
+import { mcpCommand, type McpLocation } from './mcp-command.js';
 import type { AppUpdater } from './updater.js';
 
 export interface IpcDeps {
@@ -37,6 +38,8 @@ export interface IpcDeps {
   autoStart?: AutoStart;
   /** Exits the app completely. */
   quit?: () => void;
+  /** The installed app's MCP server, for Settings' `claude mcp add` command. Absent = unavailable (dev, tests). */
+  mcp?: McpLocation;
 }
 
 export type Handlers = {
@@ -161,6 +164,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
       return autoStartStatus();
     },
     'app.quit': () => deps.quit?.(),
+    'app.getMcpCommand': () => mcpCommand(deps.mcp),
   };
 }
 

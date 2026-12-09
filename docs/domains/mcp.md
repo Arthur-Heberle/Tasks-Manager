@@ -93,6 +93,8 @@ a stub that prints the new path and exits. To update:
 It speaks standard MCP over stdio, so any MCP client can use it. The installer doesn't edit any agent config.
 JSON and TOML configs don't expand `~`, `$HOME` or `%LOCALAPPDATA%`: write the full path with your user folder name.
 In JSON, Windows backslashes are doubled (`C:\\Users\\...`). Below, `<COMMAND>` and `<ARGUMENT>` are the two columns.
+For Claude Code, the installed app (1.6.0+) shows the exact command with your paths in **Settings → Claude / MCP**,
+with a Copy button (not for the AppImage: extract it first, see Linux below).
 
 #### Linux
 It uses `~/TaskBoard/tasks.db`. The **AppImage**'s files are mounted at a new path on every run, so extract it once

@@ -62,14 +62,14 @@ the shared `useTaskData()` hook and the shared `TaskCard`, drawer and filter com
   A "New task" title is selected so typing replaces it. Ctrl+N and N do the same. The tray's "New task" still only
   focuses the quick-add field. Undo is the drawer's Archive button.
 - **Default due date (1.5.0):** a task created without a due date gets the `defaultDueDays` setting (default: the
-  next day at 09:00 local; Settings → Default due date: none, or N days after creation, 0 = same day). Applied in
+  next day at 09:00 local; Settings → Tasks → Default due date: none, or N days after creation, 0 = same day). Applied in
   main (`tasks.create` IPC) when `dueAt` is omitted; an explicit `dueAt: null` stays undated. The Roadmap's "New
   task" dialog always sends its own date, so it is not affected.
 
 ## Sorting (v1.4.0)
-- **Settings → Sort tasks** edits the rules. Each row has a field, a direction button, ↑, ↓ and ×, and there is an
+- **Settings → Sorting** edits the rules. Each row has a field, a direction button, ↑, ↓ and ×, and there is an
   "Add rule" button. A field can be used once, and adding the first rule switches sorting on. Settings also has the
-  on/off checkbox and **Sort Done too**. The rules are in [tasks](tasks.md).
+  on/off switch and **Sort Done too**. The rules are in [tasks](tasks.md).
 - **Board toolbar:** a **Sort** switch, the same setting as in Settings. It is disabled, with the tooltip
   "Add sort rules in Settings", when there are no rules. Switching it off goes back to the manual order and keeps
   the rules.

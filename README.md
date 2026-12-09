@@ -67,7 +67,8 @@ Reading tasks never asks. **Every change should ask you first**: each section be
 <details>
 <summary><b>Claude Code</b></summary>
 
-Windows (PowerShell):
+Easiest: in the installed app, open **Settings → Claude / MCP**, click **Copy** and run the command in a terminal.
+Or paste it yourself. Windows (PowerShell):
 
 ```powershell
 claude mcp add --scope user taskboard -e ELECTRON_RUN_AS_NODE=1 -- "$env:LOCALAPPDATA\Programs\taskboard\TaskBoard.exe" "$env:LOCALAPPDATA\Programs\taskboard\resources\mcp\mcp.mjs"
@@ -211,8 +212,9 @@ Zed, Cline, JetBrains and approval settings per agent: [docs/domains/mcp.md](doc
 - `Ctrl+Alt+Space` shows/hides the window. `Ctrl+N` (or the "+" in the add-task field) creates a task and opens it
   in the side panel.
 - Closing the window keeps it in the tray. Tray → **Quit** exits.
-- Theme, hotkey, auto-archive and widget are in **Settings** (top bar). Settings → **App** has the tray's options
-  (widget, start at login, **Quit**) for Linux desktops without a tray.
+- **Settings** (top bar) has sections: Appearance (theme), Tasks (default due date, auto-archive), Sorting, Widget,
+  System (hotkey, start at login, **Quit**), Claude / MCP and Updates. Widget on/off, start at login and Quit are the
+  tray's options, repeated for Linux desktops without a tray.
 
 ## Update
 
