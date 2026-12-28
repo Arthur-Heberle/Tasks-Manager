@@ -11,14 +11,15 @@ called Board before 1.8.0 and keeps the id `board`, so a saved `lastView` still 
   an empty title cancels. To do, default due date, category = the single selected chip, else Tasks. If the current filter
   or search hides the new task, a toast says so.
 - **Move**: drag a card or milestone. Ctrl+click adds to the selection, Shift+drag selects everything the box touches,
-  and dragging one selected item moves them all. The Delete key does nothing here.
+  and dragging one selected item moves them all. The Delete key never removes a task, milestone or link here (only an arrow's highlighted dot).
 - **Open**: click a card for the detail drawer, a milestone for its dialog. "New milestone" creates one.
 - **Arrows**: drag the chalk dot under a card onto a milestone to link (replaces the old link; the milestone follow rule
   in [milestones](milestones.md) applies).
 - **Shaping arrows** (1.9.0): drag an arrow anywhere to bend it there; each drag on the line adds a point, dragging a
-  point's dot moves it, double-clicking the dot removes it. Without points the arrow has its automatic curve. Clicking an
-  arrow selects it: it shows its dots and a × that unlinks, with Undo (which also brings the shape back). Esc or a click
-  elsewhere deselects. The shape stretches and turns with the two items; the ends attach to their edges by themselves.
+  point's dot moves it. The dot last created or touched is highlighted with its own ×: that, the Delete key or a
+  double-click removes it. Without points the arrow has its automatic curve. Clicking an arrow selects it: it shows its
+  dots and an **Unlink** button, with Undo. Esc or a click elsewhere deselects. Removing or changing the link resets the
+  shape (1.9.1); only Undo brings it back. The shape stretches and turns with the two items; the ends attach to their edges by themselves.
   Linking to another milestone starts with the automatic curve.
 - **Canvas**: endless. Drag empty space to pan; wheel, pinch or − / % / + to zoom at the pointer (25%–200%); "Show all" fits everything. Saved in `settings.blackboardViewport`. The first open fits everything.
 - **Filter**: its own chips (`settings.blackboardCategoryFilter`) plus the header search, for tasks and milestones. A

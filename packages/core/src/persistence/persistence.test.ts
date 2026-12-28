@@ -54,7 +54,7 @@ describe('persistence (file database)', () => {
     a.close();
 
     const b = createServices(dbPath, { backup: false });
-    expect(schemaVersion(b.db)).toBe(5);
+    expect(schemaVersion(b.db)).toBe(6);
     expect(b.categories.list().map((c) => c.name)).toEqual(['Tasks', 'Personal', 'Work']);
     b.close();
   });
@@ -71,7 +71,7 @@ describe('persistence (file database)', () => {
     v1.close();
 
     const s = createServices(dbPath, { backup: false });
-    expect(schemaVersion(s.db)).toBe(5);
+    expect(schemaVersion(s.db)).toBe(6);
     expect(Object.fromEntries(s.categories.list().map((c) => [c.name, c.abbreviation]))).toEqual({
       Inbox: 'inb',
       'Gym Time': 'gym',
@@ -116,7 +116,7 @@ describe('persistence (file database)', () => {
     v2.close();
 
     const s = createServices(dbPath, { backup: false });
-    expect(schemaVersion(s.db)).toBe(5);
+    expect(schemaVersion(s.db)).toBe(6);
     expect(s.tasks.get('old')!.title).toBe('old task');
     s.subtasks.add('old', 'step');
     expect(s.subtasks.countsByTask()).toEqual({ old: { done: 0, total: 1 } });
@@ -139,7 +139,7 @@ describe('persistence (file database)', () => {
     v3.close();
 
     const s = createServices(dbPath, { backup: false });
-    expect(schemaVersion(s.db)).toBe(5);
+    expect(schemaVersion(s.db)).toBe(6);
     expect(s.tasks.get('old')).toMatchObject({ title: 'old task', milestoneId: 'ms' });
     expect(s.boardLayout.list()).toEqual([]);
     s.boardLayout.set([{ kind: 'task', id: 'old', x: 1, y: 2 }]);
@@ -195,7 +195,7 @@ describe('persistence (file database)', () => {
     s.boardLayout.set([{ kind: 'task', id: t.id, x: 3, y: 4 }]);
     s.tasks.delete(t.id);
     const data = s.exportJson();
-    expect(data).toMatchObject({ app: 'TaskBoard', schemaVersion: 5 });
+    expect(data).toMatchObject({ app: 'TaskBoard', schemaVersion: 6 });
     expect(data.categories).toHaveLength(4);
     expect(data.tasks.map((x) => x.title)).toEqual(['archived one']);
     expect(data.tasks[0]!.archivedAt).not.toBeNull();

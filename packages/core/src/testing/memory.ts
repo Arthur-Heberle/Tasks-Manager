@@ -67,7 +67,10 @@ export function createMemoryRepositories(options: { seed?: boolean } = {}): Repo
       return positions.length ? Math.max(...positions) : null;
     },
     insert: (task) => void tasks.set(task.id, { ...task }),
-    update: (task) => void tasks.set(task.id, { ...task }),
+    update: (task) => {
+      if (tasks.get(task.id)?.milestoneId !== task.milestoneId) arrows.delete(task.id);
+      tasks.set(task.id, { ...task });
+    },
     delete(id) {
       tasks.delete(id);
       positions.delete(`task:${id}`);

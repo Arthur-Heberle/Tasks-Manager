@@ -113,11 +113,13 @@ describe('Board (blackboard)', () => {
     expect(fake.board.tasks.list()).toHaveLength(1);
   });
 
-  it('draws one arrow per linked task; click then × unlinks, Undo links again', async () => {
+  it('draws one arrow per linked task; click then Unlink resets it, Undo brings it back with its shape', async () => {
     const m = milestone('Launch');
     const a = fake.board.tasks.create({ title: 'A', milestoneId: m.id });
     fake.board.tasks.create({ title: 'B', milestoneId: m.id });
     fake.board.tasks.create({ title: 'Loose' });
+    const shape = { taskId: a.id, milestoneId: m.id, points: [{ x: 0, y: 0.3 }] };
+    fake.board.boardLayout.setArrow(shape);
     render(<App api={fake.api} />);
     await waitFor(() => expect(arrows()).toHaveLength(2));
     fireEvent.click(hit('A'));
@@ -125,7 +127,9 @@ describe('Board (blackboard)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Unlink “A” from “Launch”' }));
     await waitFor(() => expect(fake.board.tasks.get(a.id)!.milestoneId).toBeNull());
     await waitFor(() => expect(arrows()).toHaveLength(1));
+    expect(fake.board.boardLayout.listArrows()).toEqual([]);
     await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(fake.board.boardLayout.listArrows()).toEqual([shape]));
     await waitFor(() => expect(fake.board.tasks.get(a.id)!.milestoneId).toBe(m.id));
     await waitFor(() => expect(arrows()).toHaveLength(2));
   });
@@ -157,6 +161,20 @@ describe('Board (blackboard)', () => {
 
     fireEvent.doubleClick(screen.getByRole('button', { name: 'Bend 1', hidden: true }));
     await waitFor(() => expect(saved()).toEqual([{ x: 0.25, y: -0.2 }]));
+    expect(screen.queryByRole('button', { name: 'Remove this bend' })).toBeNull();
+
+    // A new bend is the active one: Delete removes it, and so does its own ×. The link always stays.
+    dragLine(300, 20, 320, 210);
+    await waitFor(() => expect(saved()).toHaveLength(2));
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Delete' }); // typing somewhere else
+    expect(saved()).toHaveLength(2);
+    fireEvent.keyDown(window, { key: 'Delete' });
+    await waitFor(() => expect(saved()).toEqual([{ x: 0.25, y: -0.2 }]));
+    dragLine(300, 20, 320, 210);
+    await waitFor(() => expect(saved()).toHaveLength(2));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove this bend' }));
+    await waitFor(() => expect(saved()).toEqual([{ x: 0.25, y: -0.2 }]));
+    expect(fake.board.tasks.get(a.id)!.milestoneId).toBe(m.id);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('button', { name: 'Bend 1', hidden: true })).toBeNull();
   });

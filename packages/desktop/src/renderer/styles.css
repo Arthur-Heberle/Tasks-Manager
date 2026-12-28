@@ -2620,6 +2620,7 @@ button {
 }
 
 .bb-dot,
+.bb-dot-remove,
 .bb-unlink {
   position: absolute;
   top: 0;
@@ -2646,15 +2647,36 @@ button {
   cursor: grabbing;
 }
 
-.bb-unlink {
+.bb-dot.is-active {
+  background: #ffd47a;
+}
+
+.bb-dot-remove {
+  z-index: 5001;
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid #ffd47a;
+  background: var(--bb-slate);
+  color: #ffd47a;
+  font: 600 15px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.bb-dot-remove:hover,
+.bb-dot-remove:focus-visible {
+  background: #ffd47a;
+  color: var(--bb-slate);
+}
+
+.bb-unlink {
+  padding: 3px 9px;
   border: 1.5px solid #ffb3a8;
+  border-radius: 999px;
   background: var(--bb-slate);
   color: #ffb3a8;
-  font: 600 16px/1 system-ui, sans-serif;
+  font: 600 12px/1.2 system-ui, sans-serif;
   cursor: pointer;
 }
 

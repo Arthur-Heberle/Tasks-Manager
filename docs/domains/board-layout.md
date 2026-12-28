@@ -29,7 +29,8 @@ Table `board_arrows` (migration 005): the hand-made shape of a task's arrow. No 
 | milestone_id | string | the milestone the shape was made for, deleted with it |
 | points | JSON `{ x, y }[]` | relative to the line between the two centres: x along it from its middle, y across it, as fractions of its length (at least 200 px) |
 
-A shape only applies while the task is linked to that same milestone. It is kept after unlinking, so Undo restores it.
+The shape is deleted as soon as the task's link is removed or changed, wherever that happens: a database trigger does it
+(migration 006), so it also covers the task details and Claude.
 
 In code: `BoardPosition = { kind: 'task' | 'milestone', id, x, y }`.
 

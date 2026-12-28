@@ -228,7 +228,7 @@ function Blackboard() {
           data: {
             label: t.blackboard.arrow(task.title, title),
             unlinkLabel: t.blackboard.unlink(task.title, title),
-            // A shape made for another milestone does not apply.
+            // Not while the data is catching up with a changed link.
             points: shape?.milestoneId === milestoneId ? shape.points : [],
             selected: selectedArrow === taskId,
             onSelect: () => setSelectedArrow(taskId),
@@ -248,11 +248,18 @@ function Blackboard() {
   const unlink = async (id: string) => {
     const milestoneId = tasks.find((x) => x.id === id)?.milestoneId;
     if (!milestoneId) return;
+    // Unlinking resets the shape; only Undo brings it back.
+    const shape = shapes.get(id);
     setSelectedArrow(null);
     if (await actions.updateTask(id, { milestoneId: null })) {
       showToast({
         message: t.blackboard.unlinked,
-        action: { label: t.undo, run: () => void actions.updateTask(id, { milestoneId }) },
+        action: {
+          label: t.undo,
+          run: async () => {
+            if ((await actions.updateTask(id, { milestoneId })) && shape?.milestoneId === milestoneId) await saveShape(shape);
+          },
+        },
       });
     }
   };
@@ -288,7 +295,7 @@ function Blackboard() {
     const target = e.target as Element;
     if (!target.closest('.react-flow__pane')) return;
     if (target.closest('.react-flow__node, .react-flow__edge, .react-flow__nodesselection, .react-flow__panel')) return;
-    if (target.closest('.bb-dot, .bb-unlink')) return;
+    if (target.closest('.bb-dot, .bb-dot-remove, .bb-unlink')) return;
     setDraft(centered(flow.screenToFlowPosition({ x: e.clientX, y: e.clientY })));
   };
 

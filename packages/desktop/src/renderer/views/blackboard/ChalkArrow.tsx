@@ -7,7 +7,7 @@ import {
   type Edge,
   type EdgeProps,
 } from '@xyflow/react';
-import { useRef, useState, type DOMAttributes, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type DOMAttributes, type PointerEvent } from 'react';
 import type { BoardPoint } from '../../../shared/api.js';
 import { t } from '../../app/strings.js';
 import { chalkArrow, nearestCurve, toBoard, toRelative, type ArrowShape, type Rect } from './arrow.js';
@@ -17,7 +17,7 @@ export interface ArrowData extends Record<string, unknown> {
   unlinkLabel: string;
   /** Hand-made shape, relative to the two items. Empty: automatic curve. */
   points: readonly BoardPoint[];
-  /** Shows the points and the unlink button. */
+  /** Shows the dots and the Unlink button. */
   selected: boolean;
   onSelect(): void;
   onShape(points: BoardPoint[]): void;
@@ -45,6 +45,8 @@ export function ChalkArrow({ source, target, data }: EdgeProps<ArrowEdge>) {
   const { screenToFlowPosition } = useReactFlow();
   /** The shape while it is being dragged. */
   const [draft, setDraft] = useState<BoardPoint[] | null>(null);
+  /** The dot last created or touched: it shows its own × and the Delete key removes it. */
+  const [active, setActive] = useState<number | null>(null);
   const drag = useRef<{ x: number; y: number; index: number; isNew: boolean; points?: BoardPoint[] } | null>(null);
   if (!from || !to || !data) return null;
 
@@ -60,6 +62,7 @@ export function ChalkArrow({ source, target, data }: EdgeProps<ArrowEdge>) {
     e.currentTarget.setPointerCapture?.(e.pointerId);
     const at = screenToFlowPosition({ x: e.clientX, y: e.clientY });
     drag.current = { x: e.clientX, y: e.clientY, index: index ?? nearestCurve(shape.curves, at), isNew: index === undefined };
+    setActive(index ?? null);
   };
   const move = (e: PointerEvent) => {
     const d = drag.current;
@@ -69,6 +72,7 @@ export function ChalkArrow({ source, target, data }: EdgeProps<ArrowEdge>) {
     const at = toRelative(a, b, screenToFlowPosition({ x: e.clientX, y: e.clientY }));
     d.points = (d.points ?? data.points).toSpliced(d.index, d.isNew ? 0 : 1, at);
     d.isNew = false;
+    setActive(d.index);
     setDraft(d.points);
   };
   const release = () => {
@@ -102,13 +106,17 @@ export function ChalkArrow({ source, target, data }: EdgeProps<ArrowEdge>) {
         <ViewportPortal>
           <ArrowControls
             points={points}
+            active={active}
             handle={shape.handle}
             unlinkLabel={data.unlinkLabel}
             onUnlink={data.onUnlink}
             busy={draft !== null}
             onPress={press}
             dragging={dragging}
-            onRemove={(index) => data.onShape(data.points.toSpliced(index, 1))}
+            onRemove={(index) => {
+              setActive(null);
+              data.onShape(data.points.toSpliced(index, 1));
+            }}
           />
         </ViewportPortal>
       )}
@@ -118,6 +126,7 @@ export function ChalkArrow({ source, target, data }: EdgeProps<ArrowEdge>) {
 
 interface ArrowControlsProps {
   points: readonly BoardPoint[];
+  active: number | null;
   handle: ArrowShape['handle'];
   unlinkLabel: string;
   busy: boolean;
@@ -127,11 +136,27 @@ interface ArrowControlsProps {
   onRemove(index: number): void;
 }
 
-/** The selected arrow's points and × button. They keep their size on screen at any zoom. */
-function ArrowControls({ points, handle, unlinkLabel, busy, onUnlink, onPress, dragging, onRemove }: ArrowControlsProps) {
+/** The selected arrow's dots and Unlink button. They keep their size on screen at any zoom. */
+function ArrowControls(props: ArrowControlsProps) {
+  const { points, active, handle, unlinkLabel, busy, onUnlink, onPress, dragging, onRemove } = props;
   const { zoom } = useViewport();
+  const activePoint = active === null || busy ? undefined : points[active];
+
+  const removeActive = useRef<(() => void) | null>(null);
+  removeActive.current = activePoint ? () => onRemove(active!) : null;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.key !== 'Delete' && e.key !== 'Backspace') || !removeActive.current) return;
+      if ((e.target as Element | null)?.closest?.('input, textarea, [contenteditable="true"], .card')) return;
+      e.preventDefault();
+      removeActive.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const at = (p: BoardPoint) => ({ transform: `translate(${p.x}px, ${p.y}px) scale(${1 / zoom}) translate(-50%, -50%)` });
-  const away = 24 / zoom;
+  // Unlink on one side of the line, the dot's × on the other.
+  const beside = (p: BoardPoint, px: number) => at({ x: p.x + (handle.nx * px) / zoom, y: p.y + (handle.ny * px) / zoom });
   return (
     <>
       {points.map((p, i) => (
@@ -139,7 +164,7 @@ function ArrowControls({ points, handle, unlinkLabel, busy, onUnlink, onPress, d
           key={i}
           type="button"
           tabIndex={-1}
-          className="bb-dot nopan"
+          className={`bb-dot nopan${i === active ? ' is-active' : ''}`}
           style={at(p)}
           aria-label={t.blackboard.bend(i + 1)}
           title={t.blackboard.bendHint}
@@ -148,16 +173,28 @@ function ArrowControls({ points, handle, unlinkLabel, busy, onUnlink, onPress, d
           onDoubleClick={() => onRemove(i)}
         />
       ))}
+      {activePoint && (
+        <button
+          type="button"
+          className="bb-dot-remove nopan"
+          style={beside(activePoint, -24)}
+          aria-label={t.blackboard.removeBend}
+          title={t.blackboard.removeBend}
+          onClick={() => onRemove(active!)}
+        >
+          ×
+        </button>
+      )}
       {!busy && (
         <button
           type="button"
           className="bb-unlink nopan"
-          style={at({ x: handle.x + handle.nx * away, y: handle.y + handle.ny * away })}
+          style={beside(handle, 34)}
           aria-label={unlinkLabel}
           title={unlinkLabel}
           onClick={onUnlink}
         >
-          ×
+          {t.blackboard.unlinkShort}
         </button>
       )}
     </>

@@ -55,6 +55,7 @@ At most one category has `is_default = 1` (the permanent **Tasks** category, see
 - `004-board-positions`: adds `board_positions` (see [board-layout](board-layout.md)). Rows cascade with their task or
   milestone.
 - `005-board-arrows`: adds `board_arrows`, the hand-made shapes of the Board's arrows. Rows cascade too.
+- `006-reset-board-arrows`: trigger that deletes a task's arrow shape when its `milestone_id` changes; removes leftovers.
 
 ## Decisions
 - Daily automatic backups (keep 7) and a JSON export (no import).

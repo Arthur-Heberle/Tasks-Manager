@@ -600,6 +600,23 @@ export function boardLayoutSuite(label: string, make: (now: () => Date) => Servi
       expect(s.boardLayout.listArrows()).toEqual([]);
     });
 
+    it('removing or changing the link resets the arrow; other changes to the task keep it', () => {
+      const [a, b] = ['A', 'B'].map((title) => s.milestones.create({ title, date: '2026-02-01T00:00:00Z' }));
+      const t = s.tasks.create({ title: 'x', milestoneId: a!.id });
+      const shape = { taskId: t.id, milestoneId: a!.id, points: [{ x: 0, y: 1 }] };
+      s.boardLayout.setArrow(shape);
+      s.tasks.update(t.id, { title: 'y', milestoneId: a!.id });
+      s.tasks.complete(t.id);
+      expect(s.boardLayout.listArrows()).toEqual([shape]);
+      s.tasks.update(t.id, { milestoneId: null });
+      s.tasks.update(t.id, { milestoneId: a!.id });
+      expect(s.boardLayout.listArrows()).toEqual([]);
+      s.boardLayout.setArrow(shape);
+      s.tasks.update(t.id, { milestoneId: b!.id });
+      s.tasks.update(t.id, { milestoneId: a!.id });
+      expect(s.boardLayout.listArrows()).toEqual([]);
+    });
+
     it('an arrow shape goes away with its task or its milestone', () => {
       const ms = ['A', 'B'].map((title) => s.milestones.create({ title, date: '2026-02-01T00:00:00Z' }));
       const [a, b] = ms.map((m) => {
