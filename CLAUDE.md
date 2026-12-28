@@ -16,8 +16,9 @@ while the desktop app is closed.
 - **Kanban board**: columns To do / Doing / Done, with drag & drop. It is the first of several
   planned **dashboards (views)**. The UI is built so new dashboards can be added easily.
 - **Roadmap**: a second dashboard. Dated tasks and milestones on a calendar line (ticks per day / week / month,
-  always shown, up to 1 year ahead), **vertical or horizontal** (switch, remembered). Cards alternate sides with their date on the other side; milestones are ◆
-  markers on the line; a sticky date follows the scroll (Day / Week / Month zoom). Visual zoom 25%–200% with
+  always shown, up to 1 year ahead), **vertical or horizontal** (switch, remembered). Cards alternate sides with their date on the other side; milestones are
+  markers centred on the line (the arrow opens a side panel of their linked tasks; clicking one goes to it and opens it); a task shows its
+  milestone as a ◆ chip; a sticky date follows the scroll (Day / Week / Month zoom). Visual zoom 25%–200% with
   Ctrl + wheel or − / % / + (saved per layout). Its own saved category filter.
   Click a card to open it (several at once, Open all / Close all). Notes show as sticky notes on the card (hover
   for all; the note button adds one). Add tasks with "New task" or by double-clicking

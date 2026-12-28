@@ -55,8 +55,9 @@ actions), which was agreed with the user and added to the domains + IPC contract
   - Small window (Roadmap narrower than 720px, container query): vertical puts the line on the left and
     every card on the right.
 - **Task card**: status dot on the line; status pill (To do / Doing / Done), priority label (only the
-  priorities chosen in Settings, same rule as the Board), category, done checkbox,
-  subtask counter, title, summary (first line of the description). The date side shows the due date
+  priorities chosen in Settings, same rule as the Board), category, done checkbox, a ◆ **milestone chip**
+  when it is linked to one (milestone title in its category color; clicking it scrolls to the milestone,
+  flashes it and opens its linked-tasks panel, without opening the card), subtask counter, title, summary (first line of the description). The date side shows the due date
   (red when overdue) and "In 3 days" / "2 days late".
   **Click** a card to open it in place: description (markdown), Due date | Category | Milestone, progress
   bar (subtasks), the tickable [subtask](subtasks.md) checklist, priority tag and "Open details" (the
@@ -66,8 +67,16 @@ actions), which was agreed with the user and added to the domains + IPC contract
   yellow, tilted, folded corner; author · time; "+N" when there are more). Hovering opens all notes, newest
   first, with Edit (one plain text field, no markdown preview; Ctrl+Enter saves, Esc cancels) / Delete. The card's note button (with the count; shown on hover when there are none)
   opens a blank sticky note to write one (Ctrl+Enter or Add; Esc or a click outside cancels).
-- **Milestones**: ◆ markers on the line at their date, with title and linked-task count. Click to edit
-  (title, date, category, description, delete). "New milestone" creates one.
+- **Milestones**: a marker **centred on the line** (it covers the line, in the milestone's category color
+  so it stands out), with title, date + "In 6 days" and linked-task count. Task cards alternate sides among
+  themselves; milestones take no side. Small window: the marker starts at the line on the left.
+  Click the marker to edit (title, date, category, description, delete). "New milestone" creates one.
+- **Linked-tasks panel** (`roadmap/MilestonePanel.tsx`): the arrow on a milestone (or a task's milestone
+  chip) opens a panel on the right, where the task drawer goes (only one of the two is open at a time):
+  milestone title, date, category, and **every** linked task (status, title, due date), by due date with
+  undated last. Tasks that are undated or hidden by the Roadmap filter / search are marked "Not on the
+  line". Clicking a task closes the panel, scrolls the line to the task and flashes it (when it is on the
+  line), and opens its drawer. "Edit milestone" opens the edit dialog. Esc or ✕ closes the panel.
 - **Zoom**: Day / Week / Month (`settings.roadmapZoom`). It sets the ticks on the line, the
   **sticky date** (top in vertical, left in horizontal; it follows the scroll: "Wed, Dec 2, 2026" /
   "Week of Nov 30, 2026" / "December 2026") and the unit of a drag step. It opens scrolled to today's
@@ -90,8 +99,8 @@ actions), which was agreed with the user and added to the domains + IPC contract
   zoom moves by whole weeks / calendar months, time of day kept). Nothing is shown on the card. On drop it
   takes that date and the line re-sorts.
 - **Select**: Ctrl+click toggles an item; Shift+click selects the range in date order from the last
-  clicked item (Ctrl+Shift adds the range). Tasks and milestones can be mixed. Esc clears (then closes
-  open cards).
+  clicked item (Ctrl+Shift adds the range). Tasks and milestones can be mixed. Esc closes the milestone
+  panel, then clears the selection, then closes open cards.
 - **With a selection**: dragging any selected item moves all of them by the same number of days; the bar
   offers Mark done, Priority, Category (tasks and milestones), Milestone (link / unlink tasks) and Archive
   (tasks archived with Undo; selected milestones deleted after a confirm). Delete key = Archive.

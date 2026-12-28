@@ -46,6 +46,7 @@ import { SubtasksPanel } from '../shared/SubtasksPanel.js';
 import { useTaskData } from '../useTaskData.js';
 import { useViewState } from '../viewState.js';
 import { MilestoneDialog } from './MilestoneDialog.js';
+import { MilestonePanel } from './MilestonePanel.js';
 import { StickyNotes } from './StickyNotes.js';
 import { TaskDialog } from './TaskDialog.js';
 import { EMPTY_SELECTION, clickSelection, pruneSelection, type Selection } from './selection.js';
@@ -54,6 +55,7 @@ import {
   autoZoom,
   buildSlots,
   clampScale,
+  fullDate as formatFullDate,
   isMajorTick,
   lineRange,
   relativeDays,
@@ -84,15 +86,10 @@ const LOCALE = 'en';
 const groupLabel = (date: Date, zoom: RoadmapZoom) => stickyLabel(date, zoom, t.roadmap.weekOf, LOCALE);
 
 /** "Thu, Dec 3" (with the year when it is not this year). */
-function fullDate(date: Date): string {
-  const sameYear = date.getFullYear() === new Date().getFullYear();
-  return date.toLocaleDateString(LOCALE, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    ...(sameYear ? {} : { year: 'numeric' }),
-  });
-}
+const fullDate = (date: Date) => formatFullDate(date, LOCALE);
+
+/** How long a task or milestone reached from a link stays highlighted on the line. */
+const FLASH_MS = 1600;
 
 /** First non-empty line of a markdown description, without the markdown marks. */
 function summaryOf(description: string | null): string {
@@ -113,7 +110,7 @@ function summaryOf(description: string | null): string {
  */
 export function RoadmapView() {
   const { tasks, milestones, categories, categoryById, subtaskCounts, noteCounts, version, actions } = useTaskData();
-  const { filters: shared, openTaskId, openTask } = useViewState();
+  const { filters: shared, openTaskId, openTask, closeTask } = useViewState();
   const { settings, update } = useSettings();
   const showToast = useToast();
   const confirm = useConfirm();
@@ -198,6 +195,19 @@ export function RoadmapView() {
     );
   }, [tasks, milestones, categoryIds, shared.search, shifted]);
   const order = useMemo(() => items.map((i) => i.key), [items]);
+  const visibleKeys = useMemo(() => new Set(order), [order]);
+  /** Active tasks per milestone (dated or not, filtered or not). */
+  const linkedByMilestone = useMemo(() => {
+    const map = new Map<string, Task[]>();
+    for (const task of tasks) {
+      if (!task.milestoneId) continue;
+      const list = map.get(task.milestoneId);
+      if (list) list.push(task);
+      else map.set(task.milestoneId, [task]);
+    }
+    return map;
+  }, [tasks]);
+  const milestoneById = useMemo(() => new Map(milestones.map((m) => [m.id, m])), [milestones]);
   const taskKeys = useMemo(() => items.filter((i) => i.kind === 'task').map((i) => i.key), [items]);
 
   // ---- selection & open cards ----
@@ -206,6 +216,24 @@ export function RoadmapView() {
   const [dialog, setDialog] = useState<{ milestone?: Milestone } | null>(null);
   /** New-task dialog; `date` is a local yyyy-mm-dd (default today). */
   const [taskDialog, setTaskDialog] = useState<{ date?: string } | null>(null);
+  /** The milestone whose linked-tasks panel is open (on the right, where the task drawer goes). */
+  const [milestonePanel, setMilestonePanel] = useState<string | null>(null);
+  const panelMilestone = milestonePanel ? milestoneById.get(milestonePanel) : undefined;
+  /** The row that briefly flashes after being reached from a link. */
+  const [flashKey, setFlashKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (!flashKey) return;
+    const timer = setTimeout(() => setFlashKey(null), FLASH_MS);
+    return () => clearTimeout(timer);
+  }, [flashKey]);
+  // Only one panel on the right: opening a task's drawer closes the milestone panel.
+  useEffect(() => {
+    if (openTaskId) setMilestonePanel(null);
+  }, [openTaskId]);
+  // The milestone was deleted (here or by Claude): close its panel.
+  useEffect(() => {
+    if (milestonePanel && !panelMilestone) setMilestonePanel(null);
+  }, [milestonePanel, panelMilestone]);
   useEffect(() => {
     const visible = new Set(order);
     setSelection((s) => pruneSelection(s, visible));
@@ -257,7 +285,7 @@ export function RoadmapView() {
     setSelection(EMPTY_SELECTION);
   };
 
-  // Esc clears the selection (then closes the open cards); Delete archives the selection.
+  // Esc closes the milestone panel, then clears the selection, then closes the open cards; Delete archives the selection.
   // Not while typing or in a dialog.
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {});
   keyHandler.current = (e: KeyboardEvent) => {
@@ -265,7 +293,8 @@ export function RoadmapView() {
     const el = e.target as HTMLElement | null;
     if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
     if (e.key === 'Escape') {
-      if (selection.ids.size) setSelection(EMPTY_SELECTION);
+      if (milestonePanel) setMilestonePanel(null);
+      else if (selection.ids.size) setSelection(EMPTY_SELECTION);
       else if (open.size) setOpen(new Set());
       else return;
       e.preventDefault();
@@ -327,6 +356,52 @@ export function RoadmapView() {
     if (smooth && el.scrollTo) el.scrollTo({ [vertical ? 'top' : 'left']: pos, behavior: 'smooth' });
     else if (vertical) el.scrollTop = pos;
     else el.scrollLeft = pos;
+  };
+  /**
+   * Scrolls the row of `key` (a task or milestone) into the middle of the view. In the horizontal layout
+   * it is centred in the part not covered by the panel on the right.
+   */
+  const scrollToKey = (key: string, smooth = true) => {
+    const el = scroller.current;
+    const row = el?.querySelector<HTMLElement>(`.rm-row[data-key="${key}"]`);
+    if (!el || !row) return;
+    const box = el.getBoundingClientRect();
+    const b = row.getBoundingClientRect();
+    let pos: number;
+    if (vertical) {
+      const top = stickyEdge();
+      const room = box.bottom - top;
+      pos = b.top - top + el.scrollTop - Math.max(0, (room - b.height) / 2);
+    } else {
+      const panel = Math.min(520, window.innerWidth * 0.92);
+      const covered = Math.max(0, box.right - (window.innerWidth - panel));
+      const room = Math.max(b.width, el.clientWidth - covered);
+      pos = b.left - box.left + el.scrollLeft - Math.max(0, (room - b.width) / 2);
+    }
+    pos = Math.max(0, pos);
+    if (smooth && el.scrollTo) el.scrollTo({ [vertical ? 'top' : 'left']: pos, behavior: 'smooth' });
+    else if (vertical) el.scrollTop = pos;
+    else el.scrollLeft = pos;
+  };
+  /** Opens a milestone's linked-tasks panel; from a task's chip it also goes to the milestone on the line. */
+  const openMilestonePanel = (id: string, goTo = false) => {
+    closeTask();
+    setMilestonePanel(id);
+    const key = milestoneKey(id);
+    if (goTo && visibleKeys.has(key)) {
+      scrollToKey(key);
+      setFlashKey(key);
+    }
+  };
+  /** From the milestone panel: go to the task on the line (when it is there) and open its drawer. */
+  const goToTask = (task: Task) => {
+    setMilestonePanel(null);
+    const key = taskKey(task.id);
+    if (visibleKeys.has(key)) {
+      scrollToKey(key);
+      setFlashKey(key);
+    }
+    openTask(task.id);
   };
   /** Date to keep in view after an automatic time-scale switch (instead of jumping to today). */
   const focusAfterSwitch = useRef<Date | null>(null);
@@ -521,7 +596,9 @@ export function RoadmapView() {
   const onDragStart = ({ active }: DragStartEvent) => {
     const key = String(active.id);
     const item = items.find((i) => i.key === key);
-    const node = scroller.current?.querySelector(`.rm-row[data-key="${key}"] .rm-node`);
+    // A task's node, or the milestone marker itself (it sits on the line).
+    const row = scroller.current?.querySelector(`.rm-row[data-key="${key}"]`);
+    const node = row?.querySelector('.rm-node') ?? row?.querySelector('.rm-milestone');
     dragOrigin.current =
       item && node
         ? {
@@ -581,6 +658,7 @@ export function RoadmapView() {
   const todaySlot = slotIndex(slots, new Date());
   const rowsOut: ReactNode[] = [];
   let next = 0;
+  let taskCount = 0; // task cards alternate sides; milestones sit on the line
   slots.forEach((slot, si) => {
     rowsOut.push(
       <li
@@ -598,7 +676,6 @@ export function RoadmapView() {
     const until = slots[si + 1]?.getTime() ?? Infinity;
     for (; next < items.length && items[next]!.date.getTime() < until; next++) {
       const item = items[next]!;
-      const side = next % 2 === 0 ? 'a' : 'b';
       const selected = selection.ids.has(item.key);
       const dragging = drag?.keys.has(item.key) ?? false;
       const view = dragView(item);
@@ -607,18 +684,26 @@ export function RoadmapView() {
           <MilestoneRow
             key={item.key}
             item={item}
-            side={side}
             date={view.date}
             category={categoryById.get(item.milestone.categoryId)}
-            linked={tasks.filter((x) => x.milestoneId === item.milestone.id).length}
+            linked={linkedByMilestone.get(item.milestone.id)?.length ?? 0}
             selected={selected}
             dragging={dragging}
+            flash={flashKey === item.key}
+            panelOpen={milestonePanel === item.milestone.id}
             style={view.style}
             onClick={click(item)}
+            onOpenLinked={() =>
+              milestonePanel === item.milestone.id
+                ? setMilestonePanel(null)
+                : openMilestonePanel(item.milestone.id)
+            }
           />,
         );
         continue;
       }
+      const side = taskCount++ % 2 === 0 ? 'a' : 'b';
+      const milestone = item.task.milestoneId ? milestoneById.get(item.task.milestoneId) : undefined;
       rowsOut.push(
         <TaskRow
           key={item.key}
@@ -626,7 +711,10 @@ export function RoadmapView() {
           side={side}
           date={view.date}
           category={categoryById.get(item.task.categoryId)}
-          milestone={item.task.milestoneId ? milestones.find((m) => m.id === item.task.milestoneId) : undefined}
+          milestone={milestone}
+          milestoneColor={milestone ? categoryById.get(milestone.categoryId)?.color : undefined}
+          flash={flashKey === item.key}
+          onOpenMilestone={() => milestone && openMilestonePanel(milestone.id, true)}
           subtasks={subtaskCounts[item.task.id]}
           noteCount={noteCounts[item.task.id] ?? 0}
           selected={selected}
@@ -786,6 +874,17 @@ export function RoadmapView() {
           onClose={() => setTaskDialog(null)}
         />
       )}
+      {panelMilestone && (
+        <MilestonePanel
+          milestone={panelMilestone}
+          category={categoryById.get(panelMilestone.categoryId)}
+          linked={linkedByMilestone.get(panelMilestone.id) ?? []}
+          isOnLine={(task) => visibleKeys.has(taskKey(task.id))}
+          onGoTo={goToTask}
+          onEdit={() => setDialog({ milestone: panelMilestone })}
+          onClose={() => setMilestonePanel(null)}
+        />
+      )}
       {dialog && (
         <MilestoneDialog
           milestone={dialog.milestone}
@@ -807,58 +906,84 @@ function When({ date, overdue }: { date: Date; overdue?: boolean }) {
   );
 }
 
+/** A milestone: a marker centred on the line. Click = edit; the arrow opens its linked tasks. */
 function MilestoneRow({
   item,
-  side,
   date,
   category,
   linked,
   selected,
   dragging,
+  flash,
+  panelOpen,
   style,
   onClick,
+  onOpenLinked,
 }: {
   item: Extract<Item, { kind: 'milestone' }>;
-  side: 'a' | 'b';
-  /** Shown beside the line: the item's date, or while dragging the date it would get. */
+  /** Shown in the marker: the item's date, or while dragging the date it would get. */
   date: Date;
   category: Category | undefined;
   linked: number;
   selected: boolean;
   dragging: boolean;
+  flash: boolean;
+  panelOpen: boolean;
   style: CSSProperties | undefined;
   onClick: (e: MouseEvent) => void;
+  onOpenLinked: () => void;
 }) {
   const { setNodeRef, listeners, attributes } = useDraggable({ id: item.key });
   const color = category?.color ?? 'var(--muted)';
   const label = t.roadmap.milestoneLabel(item.title, fullDate(item.date));
   return (
     <li
-      className={`rm-row rm-row--${side} rm-row--milestone${dragging ? ' is-dragging' : ''}`}
+      className={`rm-row rm-row--milestone${dragging ? ' is-dragging' : ''}${flash ? ' is-flash' : ''}`}
       data-key={item.key}
       data-date={item.date.toISOString()}
       style={style}
     >
-      <span className="rm-node rm-node--milestone" style={{ background: color }} aria-hidden="true" />
-      <When date={date} />
-      <button
-        ref={setNodeRef}
-        {...attributes}
-        {...listeners}
-        type="button"
-        aria-label={label}
-        aria-pressed={selected}
-        title={label}
-        className={`rm-milestone${selected ? ' is-selected' : ''}`}
+      <div
+        className={`rm-milestone${selected ? ' is-selected' : ''}${panelOpen ? ' is-panel-open' : ''}`}
         style={{ ['--cat' as string]: color }}
-        onClick={onClick}
       >
-        <span className="rm-milestone__kicker">
-          <Icon name="diamond" size={11} /> {t.drawer.milestone}
-        </span>
-        <span className="rm-milestone__title">{item.title}</span>
-        {linked > 0 && <span className="rm-milestone__count">{t.milestone.linkedTasks(linked)}</span>}
-      </button>
+        <button
+          ref={setNodeRef}
+          {...attributes}
+          {...listeners}
+          type="button"
+          aria-label={label}
+          aria-pressed={selected}
+          title={label}
+          className="rm-milestone__main"
+          onClick={onClick}
+        >
+          <span className="rm-milestone__kicker">
+            <span className="rm-milestone__gem" aria-hidden="true" />
+            {t.drawer.milestone}
+          </span>
+          <span className="rm-milestone__title">{item.title}</span>
+          <span className="rm-milestone__when">
+            {fullDate(date)} · {t.roadmap.relative(relativeDays(date))}
+          </span>
+          {linked > 0 && <span className="rm-milestone__count">{t.milestone.linkedTasks(linked)}</span>}
+        </button>
+        <button
+          type="button"
+          className="rm-milestone__chev"
+          aria-label={t.roadmap.linkedTasksOf(item.title)}
+          title={t.milestone.linkedTitle}
+          aria-expanded={panelOpen}
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenLinked();
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
+          <Icon name="chevron" size={18} />
+        </button>
+      </div>
     </li>
   );
 }
@@ -869,6 +994,9 @@ function TaskRow({
   date,
   category,
   milestone,
+  milestoneColor,
+  flash,
+  onOpenMilestone,
   subtasks,
   noteCount,
   selected,
@@ -885,6 +1013,10 @@ function TaskRow({
   date: Date;
   category: Category | undefined;
   milestone: Milestone | undefined;
+  /** The linked milestone's category color, for its chip. */
+  milestoneColor: string | undefined;
+  flash: boolean;
+  onOpenMilestone: () => void;
   subtasks: { done: number; total: number } | undefined;
   noteCount: number;
   selected: boolean;
@@ -907,7 +1039,7 @@ function TaskRow({
   const color = category?.color ?? 'var(--muted)';
   return (
     <li
-      className={`rm-row rm-row--${side} rm-row--task${dragging ? ' is-dragging' : ''}`}
+      className={`rm-row rm-row--${side} rm-row--task${dragging ? ' is-dragging' : ''}${flash ? ' is-flash' : ''}`}
       data-key={item.key}
       data-date={item.date.toISOString()}
       style={style}
@@ -952,6 +1084,24 @@ function TaskRow({
                 <span className={`rm-pill rm-pill--${task.status}`}>{t.status[task.status]}</span>
                 {showPriority && <span className={`prio prio--${task.priority}`}>{t.priority[task.priority]}</span>}
                 {category && <span className="rm-card__cat">{category.name}</span>}
+                {milestone && (
+                  <button
+                    type="button"
+                    className="rm-card__ms"
+                    style={{ ['--ms' as string]: milestoneColor ?? 'var(--muted)' }}
+                    aria-label={t.roadmap.showMilestone(milestone.title)}
+                    title={t.roadmap.showMilestone(milestone.title)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenMilestone();
+                    }}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => e.stopPropagation()}
+                  >
+                    <Icon name="diamond" size={11} />
+                    <span className="rm-card__ms-title">{milestone.title}</span>
+                  </button>
+                )}
                 {subtasks && subtasks.total > 0 && (
                   <span className="rm-card__subs" aria-label={t.subtasks.count(subtasks.done, subtasks.total)}>
                     {subtasks.done}/{subtasks.total}

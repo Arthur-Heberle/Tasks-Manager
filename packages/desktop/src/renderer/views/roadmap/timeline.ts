@@ -113,6 +113,17 @@ export function tickLabel(date: Date, zoom: RoadmapZoom, locale?: string): strin
   return date.toLocaleDateString(locale, { month: 'short', year: 'numeric' });
 }
 
+/** "Thu, Dec 3" (with the year when it is not this year). */
+export function fullDate(date: Date, locale?: string, now: Date = new Date()): string {
+  const sameYear = date.getFullYear() === now.getFullYear();
+  return date.toLocaleDateString(locale, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  });
+}
+
 /** A tick that starts a bigger unit: Monday (day zoom), first week of a month (week zoom), January (month zoom). */
 export function isMajorTick(date: Date, zoom: RoadmapZoom): boolean {
   if (zoom === 'day') return date.getDay() === 1;

@@ -200,7 +200,7 @@ describe('Roadmap view', () => {
     await userEvent.click(await chip('Essay'));
     expect(await chip('Essay')).toHaveAttribute('aria-expanded', 'true');
     expect(within(card).getByText('2000').tagName).toBe('STRONG');
-    expect(within(card).getByText('Finals')).toBeInTheDocument();
+    expect(within(card.querySelector<HTMLElement>('.rm-card__grid')!).getByText('Finals')).toBeInTheDocument();
     expect(within(card).getByText('High priority')).toBeInTheDocument();
     expect(within(card).getByText('0 of 2 subtasks done')).toBeInTheDocument();
     await userEvent.click(await within(card).findByRole('checkbox', { name: 'Mark subtask “Outline” as done' }));
@@ -325,7 +325,7 @@ describe('Roadmap view', () => {
     expect(await chip('B')).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('switches between horizontal and vertical, saves the choice, alternates sides and puts milestones on the line', async () => {
+  it('switches between horizontal and vertical, saves the choice, alternates task sides and centres milestones on the line', async () => {
     fake.board.tasks.create({ title: 'A', dueAt: inDays(1) });
     fake.board.milestones.create({ title: 'Gate', date: inDays(2) });
     fake.board.tasks.create({ title: 'B', dueAt: inDays(3) });
@@ -337,11 +337,13 @@ describe('Roadmap view', () => {
     await waitFor(() => expect(screen.getByRole('region', { name: 'Roadmap' })).toHaveClass('rm--vertical'));
     await waitFor(async () => expect((await fake.api.app.getSettings()).roadmapLayout).toBe('vertical'));
 
+    // Task cards alternate sides; the milestone between them takes no side (it sits on the line).
     const rows = [...document.querySelectorAll('.rm-row[data-key]')];
-    expect(rows.map((r) => r.className.match(/rm-row--(a|b)/)![1])).toEqual(['a', 'b', 'a']);
+    expect(rows.map((r) => r.className.match(/rm-row--(a|b|milestone)\b/)![1])).toEqual(['a', 'milestone', 'b']);
     const gate = screen.getByRole('button', { name: /Milestone “Gate”/ }).closest('.rm-row')!;
-    expect(gate).toHaveClass('rm-row--milestone');
-    expect(gate.querySelector('.rm-node--milestone')).not.toBeNull();
+    expect(gate.className).not.toMatch(/rm-row--(a|b)\b/);
+    expect(gate.querySelector('.rm-node')).toBeNull();
+    expect(within(gate as HTMLElement).getByText(/In 2 days/)).toBeInTheDocument(); // the date is in the marker
     // The sticky date follows the zoom (week by default).
     expect(document.querySelector('.rm__sticky')!.textContent).toMatch(/^Week of /);
   });
@@ -386,6 +388,97 @@ describe('Roadmap view', () => {
     expect(await screen.findByRole('toolbar', { name: 'Actions for the selected items' })).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('toolbar', { name: 'Actions for the selected items' })).toBeNull());
+  });
+
+  it('a task linked to a milestone shows it on its closed card; the chip opens the milestone panel, not the card', async () => {
+    const m = fake.board.milestones.create({ title: 'Finals', date: inDays(9) });
+    fake.board.tasks.create({ title: 'Essay', dueAt: inDays(3), milestoneId: m.id });
+    fake.board.tasks.create({ title: 'Loose', dueAt: inDays(4) });
+    render(<App api={fake.api} />);
+
+    const card = (await chip('Essay')).closest('.rm-card') as HTMLElement;
+    const msChip = within(card).getByRole('button', { name: 'Show milestone “Finals” and its tasks' });
+    expect(msChip).toHaveTextContent('Finals');
+    const loose = (await chip('Loose')).closest('.rm-card') as HTMLElement;
+    expect(within(loose).queryByRole('button', { name: /Show milestone/ })).toBeNull();
+
+    await userEvent.click(msChip);
+    const panel = await screen.findByRole('dialog', { name: 'Finals' });
+    expect(within(panel).getByRole('button', { name: 'Go to “Essay”' })).toBeInTheDocument();
+    expect(await chip('Essay')).toHaveAttribute('aria-expanded', 'false'); // the card did not open
+    // The milestone it went to flashes on the line.
+    expect(screen.getByRole('button', { name: /Milestone “Finals”/ }).closest('.rm-row')).toHaveClass('is-flash');
+  });
+
+  it('clicking a milestone still edits it; its arrow opens a panel with every linked task, off-line ones marked', async () => {
+    const study = fake.board.categories.findByName('Study')!;
+    const m = fake.board.milestones.create({ title: 'Launch', date: inDays(10) });
+    fake.board.tasks.create({ title: 'Later', dueAt: inDays(6), milestoneId: m.id });
+    fake.board.tasks.create({ title: 'Sooner', dueAt: inDays(2), milestoneId: m.id });
+    fake.board.tasks.create({ title: 'Undated', milestoneId: m.id });
+    fake.board.tasks.create({ title: 'Studying', dueAt: inDays(1), milestoneId: m.id, categoryId: study.id });
+    fake.board.tasks.create({ title: 'Unrelated', dueAt: inDays(3) });
+    render(<App api={fake.api} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: /Milestone “Launch”/ }));
+    const edit = await screen.findByRole('dialog', { name: 'Edit milestone' });
+    await userEvent.click(within(edit).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit milestone' })).toBeNull());
+
+    // Hide the Study task with the Roadmap filter (Tasks category only).
+    await userEvent.click(screen.getByRole('button', { name: 'Tasks', pressed: false }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Studying' })).toBeNull());
+
+    const arrow = screen.getByRole('button', { name: 'Show the tasks linked to “Launch”' });
+    await userEvent.click(arrow);
+    expect(arrow).toHaveAttribute('aria-expanded', 'true');
+    const panel = await screen.findByRole('dialog', { name: 'Launch' });
+    expect(within(panel).getByText('4 linked tasks')).toBeInTheDocument();
+    const titles = [...panel.querySelectorAll('.ms-panel__task-title')].map((x) => x.textContent);
+    expect(titles).toEqual(['Studying', 'Sooner', 'Later', 'Undated']); // by due date, undated last
+    const row = (title: string) => within(panel).getByRole('button', { name: `Go to “${title}”` });
+    expect(within(row('Undated')).getByText('No due date')).toBeInTheDocument();
+    expect(within(row('Undated')).getByText('Not on the line')).toBeInTheDocument();
+    expect(within(row('Studying')).getByText('Not on the line')).toBeInTheDocument();
+    expect(within(row('Sooner')).queryByText('Not on the line')).toBeNull();
+    expect(within(panel).queryByText('Unrelated')).toBeNull();
+
+    // The arrow toggles it; Edit milestone opens the edit dialog from the panel.
+    await userEvent.click(within(panel).getByRole('button', { name: /Edit milestone/ }));
+    expect(await screen.findByRole('dialog', { name: 'Edit milestone' })).toBeInTheDocument();
+  });
+
+  it('clicking a task in the milestone panel closes it, flashes the task on the line and opens its drawer', async () => {
+    const m = fake.board.milestones.create({ title: 'Launch', date: inDays(10) });
+    fake.board.tasks.create({ title: 'Ship it', dueAt: inDays(2), milestoneId: m.id });
+    fake.board.tasks.create({ title: 'No date yet', milestoneId: m.id });
+    render(<App api={fake.api} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Show the tasks linked to “Launch”' }));
+    let panel = await screen.findByRole('dialog', { name: 'Launch' });
+    await userEvent.click(within(panel).getByRole('button', { name: 'Go to “Ship it”' }));
+    expect(await screen.findByRole('dialog', { name: 'Ship it' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Launch' })).toBeNull();
+    expect((await chip('Ship it')).closest('.rm-row')).toHaveClass('is-flash');
+
+    // Opening the panel again closes the task drawer (one panel on the right at a time).
+    await userEvent.click(screen.getByRole('button', { name: 'Show the tasks linked to “Launch”' }));
+    panel = await screen.findByRole('dialog', { name: 'Launch' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ship it' })).toBeNull());
+
+    // An undated task only opens its drawer.
+    await userEvent.click(within(panel).getByRole('button', { name: 'Go to “No date yet”' }));
+    expect(await screen.findByRole('dialog', { name: 'No date yet' })).toBeInTheDocument();
+  });
+
+  it('Esc closes the milestone panel', async () => {
+    const m = fake.board.milestones.create({ title: 'Launch', date: inDays(10) });
+    fake.board.tasks.create({ title: 'Ship it', dueAt: inDays(2), milestoneId: m.id });
+    render(<App api={fake.api} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Show the tasks linked to “Launch”' }));
+    expect(await screen.findByRole('dialog', { name: 'Launch' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Launch' })).toBeNull());
   });
 
   it('creates a milestone from the dialog, and edits / deletes it by clicking its marker', async () => {
