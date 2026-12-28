@@ -83,7 +83,7 @@ describe('sort rules in settings', () => {
 
   it('adds rules (the first one turns sorting on), changes field and direction, reorders and removes', async () => {
     await openSettings('Sorting');
-    const enabled = await screen.findByRole('switch', { name: /^Sort the board/ });
+    const enabled = await screen.findByRole('switch', { name: /^Sort the Kanban/ });
     expect(enabled).toBeDisabled();
     const add = screen.getByRole('button', { name: 'Add rule' });
 

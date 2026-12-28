@@ -5,7 +5,8 @@ export const t = {
   loadFailed: (msg: string) => `Couldn't load your tasks: ${msg}`,
   retry: 'Try again',
 
-  views: { board: 'Board', roadmap: 'Roadmap', archive: 'Archive' },
+  /** `board` is the Kanban's id (it was the first view); the Board is `blackboard`. */
+  views: { board: 'Kanban', blackboard: 'Board', roadmap: 'Roadmap', archive: 'Archive' },
 
   status: { todo: 'To do', doing: 'Doing', done: 'Done' },
   priority: { high: 'HIGH', med: 'MED', low: 'LOW' },
@@ -153,6 +154,23 @@ export const t = {
     archivedMany: (n: number) => (n === 1 ? 'Task archived' : `${n} tasks archived`),
   },
 
+  blackboard: {
+    label: 'Board',
+    hint: 'Double-click to add a task · Drag anything to move it · Drag the dot under a card to a milestone to link it · Click an arrow to unlink · Ctrl+click or Shift+drag to select · Drag empty space or scroll to pan · Ctrl + wheel to zoom',
+    empty: 'Double-click anywhere to add a task.',
+    noMatches: 'No tasks or milestones match the filter.',
+    draft: 'New task title',
+    draftPlaceholder: 'What needs doing?',
+    link: (title: string) => `Drag to a milestone to link “${title}”`,
+    unlink: (task: string, milestone: string) => `Unlink “${task}” from “${milestone}”`,
+    unlinked: 'Link removed',
+    hiddenByFilter: 'Task added, but the current filter or search hides it',
+    zoom: 'Zoom',
+    fit: 'Show all',
+    fitHint: 'Zoom to fit everything on screen',
+    newMilestone: 'New milestone',
+  },
+
   milestone: {
     create: 'New milestone',
     edit: 'Edit milestone',
@@ -258,10 +276,10 @@ export const t = {
   sort: {
     title: 'Sort tasks',
     switchLabel: 'Sort',
-    switchOnHint: 'Sort the board by your rules (Settings)',
+    switchOnHint: 'Sort the Kanban by your rules (Settings)',
     switchOffHint: 'Back to your manual order',
     noRules: 'Add sort rules in Settings',
-    enabled: 'Sort the board, widget and Claude’s list',
+    enabled: 'Sort the Kanban, widget and Claude’s list',
     help: 'Rule 1 decides first; the next rules break ties. Tasks without a value go last. Reordering a card by hand turns sorting off.',
     sortDone: 'Sort Done too',
     addRule: 'Add rule',

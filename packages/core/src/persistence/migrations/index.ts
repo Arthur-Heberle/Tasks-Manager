@@ -2,6 +2,7 @@ import type Database from 'better-sqlite3';
 import { migration001Initial } from './001-initial.js';
 import { migration002CategoryAbbreviation } from './002-category-abbreviation.js';
 import { migration003SubtasksMilestones } from './003-subtasks-milestones.js';
+import { migration004BoardPositions } from './004-board-positions.js';
 
 export interface Migration {
   version: number;
@@ -14,6 +15,7 @@ export const MIGRATIONS: readonly Migration[] = [
   migration001Initial,
   migration002CategoryAbbreviation,
   migration003SubtasksMilestones,
+  migration004BoardPositions,
 ];
 
 /**

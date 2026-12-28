@@ -1,4 +1,4 @@
-import { defaultDueAt, type TaskBoard } from '@taskboard/core';
+import { defaultDueAt, type CreateTaskInput, type TaskBoard } from '@taskboard/core';
 import {
   API_METHODS,
   MUTATING_METHODS,
@@ -64,6 +64,7 @@ export function snapshot(board: TaskBoard): Snapshot {
     noteCounts,
     subtaskCounts: board.subtasks.countsByTask(),
     milestones: board.milestones.list(),
+    positions: board.boardLayout.list(),
   };
 }
 
@@ -74,6 +75,9 @@ export function createHandlers(deps: IpcDeps): Handlers {
     available: deps.autoStart?.available ?? false,
     enabled: deps.autoStart?.isEnabled() ?? false,
   });
+  /** No due date given (undefined, not null): the "Default due date" setting decides. */
+  const withDefaultDue = (input: CreateTaskInput): CreateTaskInput =>
+    input.dueAt === undefined ? { ...input, dueAt: defaultDueAt(settings.get().defaultDueDays, new Date()) } : input;
   const changeSettings = (patch: Partial<Settings>): Settings => {
     const previous = settings.get();
     const next = settings.set(patch);
@@ -83,11 +87,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
   return {
     'data.snapshot': () => snapshot(board),
 
-    // No due date given (undefined, not null): the "Default due date" setting decides.
-    'tasks.create': (input) =>
-      board.tasks.create(
-        input.dueAt === undefined ? { ...input, dueAt: defaultDueAt(settings.get().defaultDueDays, new Date()) } : input,
-      ),
+    'tasks.create': (input) => board.tasks.create(withDefaultDue(input)),
     'tasks.get': (id) => board.tasks.get(id),
     'tasks.update': (id, patch) => board.tasks.update(id, patch),
     'tasks.move': (id, status, position) => board.tasks.move(id, status, position),
@@ -108,6 +108,9 @@ export function createHandlers(deps: IpcDeps): Handlers {
     'milestones.update': (id, patch) => board.milestones.update(id, patch),
     'milestones.delete': (id) => board.milestones.delete(id),
     'milestones.list': () => board.milestones.list(),
+
+    'layout.set': (positions) => board.boardLayout.set(positions),
+    'layout.createTaskAt': (input, point) => board.boardLayout.createTaskAt(withDefaultDue(input), point),
 
     'categories.create': (input) => board.categories.create(input),
     'categories.update': (id, patch) => board.categories.update(id, patch),

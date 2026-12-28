@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import type { BoardPosition } from '../domains/boardLayout/model.js';
+import type { BoardLayoutRepository } from '../domains/boardLayout/repository.js';
 import { CATEGORY_SEEDS, type Category } from '../domains/categories/model.js';
 import type { CategoryRepository } from '../domains/categories/repository.js';
 import type { Milestone } from '../domains/milestones/model.js';
@@ -20,6 +22,7 @@ export function createMemoryRepositories(options: { seed?: boolean } = {}): Repo
   const notes = new Map<string, Note>();
   const subtasks = new Map<string, Subtask>();
   const milestones = new Map<string, Milestone>();
+  const positions = new Map<string, BoardPosition>();
   const sent = new Map<string, string>();
   const sentKey = (taskId: string, kind: ReminderKind) => `${taskId}:${kind}`;
 
@@ -66,6 +69,7 @@ export function createMemoryRepositories(options: { seed?: boolean } = {}): Repo
     update: (task) => void tasks.set(task.id, { ...task }),
     delete(id) {
       tasks.delete(id);
+      positions.delete(`task:${id}`);
       for (const note of [...notes.values()]) if (note.taskId === id) notes.delete(note.id);
       for (const sub of [...subtasks.values()]) if (sub.taskId === id) subtasks.delete(sub.id);
       sent.delete(sentKey(id, 'remind'));
@@ -133,11 +137,17 @@ export function createMemoryRepositories(options: { seed?: boolean } = {}): Repo
     update: (m) => void milestones.set(m.id, { ...m }),
     delete(id) {
       milestones.delete(id);
+      positions.delete(`milestone:${id}`);
       for (const t of tasks.values()) if (t.milestoneId === id) t.milestoneId = null;
     },
     reassignCategory(from, to) {
       for (const m of milestones.values()) if (m.categoryId === from) m.categoryId = to;
     },
+  };
+
+  const boardLayoutRepo: BoardLayoutRepository = {
+    list: () => [...positions.values()].map((p) => ({ ...p })),
+    upsert: (p) => void positions.set(`${p.kind}:${p.id}`, { ...p }),
   };
 
   return {
@@ -147,6 +157,7 @@ export function createMemoryRepositories(options: { seed?: boolean } = {}): Repo
     reminders: reminderRepo,
     subtasks: subtaskRepo,
     milestones: milestoneRepo,
+    boardLayout: boardLayoutRepo,
   };
 }
 

@@ -40,7 +40,7 @@ without changing existing ones.
 - All UI text is in `app/strings.ts`.
 
 ## Roadmap view (`views/roadmap/`)
-The second dashboard, between Board and Archive. It needed new data (subtasks, milestones, bulk task
+The second dashboard to be built, between Board and Archive. It needed new data (subtasks, milestones, bulk task
 actions), which was agreed with the user and added to the domains + IPC contract first.
 - **Contents**: tasks **with a due date** (done ones struck through, archived ones hidden) and every
   [milestone](milestones.md) on one **calendar line** that always shows (even with no tasks) and scrolls:
@@ -55,7 +55,7 @@ actions), which was agreed with the user and added to the domains + IPC contract
   - Small window (Roadmap narrower than 720px, container query): vertical puts the line on the left and
     every card on the right.
 - **Task card**: status dot on the line; status pill (To do / Doing / Done), priority label (only the
-  priorities chosen in Settings, same rule as the Board), category, done checkbox, a ◆ **milestone chip**
+  priorities chosen in Settings, same rule as the Kanban), category, done checkbox, a ◆ **milestone chip**
   when it is linked to one (milestone title in its category color; clicking it scrolls to the milestone,
   flashes it and opens its linked-tasks panel, without opening the card), subtask counter, title, summary (first line of the description). The date side shows the due date
   (red when overdue) and "In 3 days" / "2 days late".
@@ -89,7 +89,7 @@ actions), which was agreed with the user and added to the domains + IPC contract
   switches to the next coarser scale (Day → Week → Month), zooming in past 200% to the next finer one; the
   zoom goes back to 100% and the date under the cursor stays in view.
 - **Filter**: its own category chips (`FilterChips` with `selected` / `onToggle` / `onClear`), saved in
-  `settings.roadmapCategoryFilter`, independent from the Board's. The header search applies too.
+  `settings.roadmapCategoryFilter`, independent from the Kanban's. The header search applies too.
 - **Add a task**: "New task", or double-click empty space on the line: the dialog gets the date of the
   tick or item just before the spot (today if none). It asks title, due date, category (default: the selected
   Roadmap chip when exactly one is selected, else Tasks), priority, milestone (every milestone shown as a
@@ -107,6 +107,10 @@ actions), which was agreed with the user and added to the domains + IPC contract
 - A milestone follows a linked task that is dragged past it (domain rule, see milestones).
 - Pure helpers: `timeline.ts` (days, zoom shifts, line range, slots, tick / sticky labels, visual zoom)
   and `selection.ts`.
+
+## Board view (`views/blackboard/`)
+The free-form blackboard. See [blackboard](blackboard.md). Its new data (positions) was agreed with the user and added
+as the [board-layout](board-layout.md) domain + IPC contract first.
 
 ## Decisions (session 2)
 - Saved custom views: no. Future dashboards: undecided.
@@ -126,4 +130,4 @@ actions), which was agreed with the user and added to the domains + IPC contract
 
 ## Open questions
 - Which dashboards come after the Kanban (e.g. list, calendar, per-category, stats)? Deferred: the
-  user will decide later. Registered so far: Board, Roadmap, Archive.
+  user will decide later. Registered so far: Kanban, Board, Roadmap, Archive.

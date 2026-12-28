@@ -10,7 +10,7 @@ Dated markers on the [roadmap](views.md) (e.g. "Exam week", "v1.0") that group t
 
 ## Out of scope
 - Moving tasks when a milestone moves (it never does).
-- Showing milestones on the Board.
+- Showing milestones on the Kanban.
 
 ## Data / model
 | Field | Type | Notes |
@@ -38,7 +38,7 @@ Repository interface: `MilestoneRepository`.
 - categories
 
 ## Used by
-- tasks (link + follow rule), views (roadmap, detail drawer milestone field), mcp
+- tasks (link + follow rule), views (roadmap, [blackboard](blackboard.md), detail drawer milestone field), board-layout, mcp
 
 ## Acceptance criteria
 - Deleting a milestone unlinks its tasks; the tasks are not deleted or changed otherwise.
@@ -49,4 +49,4 @@ Repository interface: `MilestoneRepository`.
 
 ## Decisions
 - One milestone per task.
-- Milestones are created and edited in the Roadmap view and through MCP.
+- Milestones are created and edited in the Roadmap and Board views and through MCP.

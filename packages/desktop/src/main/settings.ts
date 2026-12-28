@@ -2,6 +2,8 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { isDefaultDueDays, isSortRules, type Priority, type SortRule } from '@taskboard/core';
 import {
+  BLACKBOARD_ZOOM_MAX,
+  BLACKBOARD_ZOOM_MIN,
   DEFAULT_SETTINGS,
   ROADMAP_LAYOUTS,
   ROADMAP_SCALE_MAX,
@@ -11,6 +13,7 @@ import {
   THEMES,
   WIDGET_MODES,
   WIDGET_OPACITY_MIN,
+  type BlackboardViewport,
   type Settings,
 } from '../shared/api.js';
 import { isValidAccelerator } from '../shared/hotkey.js';
@@ -118,10 +121,23 @@ function isValid(key: keyof Settings, value: unknown): boolean {
           return typeof v === 'number' && v >= ROADMAP_SCALE_MIN && v <= ROADMAP_SCALE_MAX;
         })
       );
+    case 'blackboardViewport': {
+      if (value === null) return true;
+      if (typeof value !== 'object') return false;
+      const { x, y, zoom } = value as Record<string, unknown>;
+      return (
+        Number.isFinite(x) &&
+        Number.isFinite(y) &&
+        typeof zoom === 'number' &&
+        zoom >= BLACKBOARD_ZOOM_MIN &&
+        zoom <= BLACKBOARD_ZOOM_MAX
+      );
+    }
     case 'taskSortRules':
       return isSortRules(value);
     case 'categoryFilter':
     case 'roadmapCategoryFilter':
+    case 'blackboardCategoryFilter':
       return (
         Array.isArray(value) &&
         value.length <= 200 &&
@@ -134,14 +150,20 @@ function assign(settings: Settings, key: keyof Settings, value: unknown): void {
   const normalized =
     key === 'visiblePriorities'
       ? PRIORITIES.filter((p) => (value as Priority[]).includes(p))
-      : key === 'categoryFilter' || key === 'roadmapCategoryFilter'
+      : key === 'categoryFilter' || key === 'roadmapCategoryFilter' || key === 'blackboardCategoryFilter'
         ? [...new Set(value as string[])]
         : key === 'roadmapScale'
           ? { ...(value as Settings['roadmapScale']) }
           : key === 'taskSortRules'
             ? (value as SortRule[]).map(({ field, direction }) => ({ field, direction }))
-            : value;
+            : key === 'blackboardViewport' && value
+              ? pickViewport(value as BlackboardViewport)
+              : value;
   (settings as unknown as Record<string, unknown>)[key] = normalized;
+}
+
+function pickViewport({ x, y, zoom }: BlackboardViewport): BlackboardViewport {
+  return { x, y, zoom };
 }
 
 function clone(settings: Settings): Settings {
@@ -151,6 +173,8 @@ function clone(settings: Settings): Settings {
     categoryFilter: [...settings.categoryFilter],
     roadmapCategoryFilter: [...settings.roadmapCategoryFilter],
     roadmapScale: { ...settings.roadmapScale },
+    blackboardCategoryFilter: [...settings.blackboardCategoryFilter],
+    blackboardViewport: settings.blackboardViewport && { ...settings.blackboardViewport },
     taskSortRules: settings.taskSortRules.map((r) => ({ ...r })),
   };
 }

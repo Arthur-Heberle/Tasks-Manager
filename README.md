@@ -211,6 +211,8 @@ Zed, Cline, JetBrains and approval settings per agent: [docs/domains/mcp.md](doc
 
 - `Ctrl+Alt+Space` shows/hides the window. `Ctrl+N` (or the "+" in the add-task field) creates a task and opens it
   in the side panel.
+- Tabs: **Kanban** (columns), **Board** (a blackboard: double-click to add a task, drag anything anywhere, drag a card's dot
+  to a milestone to link them), **Roadmap** (dates on a line) and **Archive**.
 - Closing the window keeps it in the tray. Tray → **Quit** exits.
 - **Settings** (top bar) has sections: Appearance (theme), Tasks (default due date, auto-archive), Sorting, Widget,
   System (hotkey, start at login, **Quit**), Claude / MCP and Updates. Widget on/off, start at login and Quit are the

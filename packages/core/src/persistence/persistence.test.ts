@@ -7,19 +7,22 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createServices } from '../index.js';
 import { buildServices } from '../services.js';
-import { pureReminderSuite, serviceSuite } from '../testing/service-suite.js';
+import { boardLayoutSuite, pureReminderSuite, serviceSuite } from '../testing/service-suite.js';
 import { backupIfNeeded } from './backup.js';
 import { IN_MEMORY, defaultDataDir, getDataVersion, openDatabase, sqliteTransactor } from './db.js';
 import { createRepositories } from './index.js';
 import { schemaVersion } from './migrations/index.js';
 import { migration001Initial } from './migrations/001-initial.js';
 import { migration002CategoryAbbreviation } from './migrations/002-category-abbreviation.js';
+import { migration003SubtasksMilestones } from './migrations/003-subtasks-milestones.js';
 import Database from 'better-sqlite3';
 
-serviceSuite('sqlite', (now) => {
+const makeSqlite = (now: () => Date) => {
   const db = openDatabase(IN_MEMORY);
   return buildServices(createRepositories(db), { now, newId: randomUUID, tx: sqliteTransactor(db) });
-});
+};
+serviceSuite('sqlite', makeSqlite);
+boardLayoutSuite('sqlite', makeSqlite);
 
 pureReminderSuite();
 
@@ -51,7 +54,7 @@ describe('persistence (file database)', () => {
     a.close();
 
     const b = createServices(dbPath, { backup: false });
-    expect(schemaVersion(b.db)).toBe(3);
+    expect(schemaVersion(b.db)).toBe(4);
     expect(b.categories.list().map((c) => c.name)).toEqual(['Tasks', 'Personal', 'Work']);
     b.close();
   });
@@ -68,7 +71,7 @@ describe('persistence (file database)', () => {
     v1.close();
 
     const s = createServices(dbPath, { backup: false });
-    expect(schemaVersion(s.db)).toBe(3);
+    expect(schemaVersion(s.db)).toBe(4);
     expect(Object.fromEntries(s.categories.list().map((c) => [c.name, c.abbreviation]))).toEqual({
       Inbox: 'inb',
       'Gym Time': 'gym',
@@ -113,11 +116,37 @@ describe('persistence (file database)', () => {
     v2.close();
 
     const s = createServices(dbPath, { backup: false });
-    expect(schemaVersion(s.db)).toBe(3);
+    expect(schemaVersion(s.db)).toBe(4);
     expect(s.tasks.get('old')!.title).toBe('old task');
     s.subtasks.add('old', 'step');
     expect(s.subtasks.countsByTask()).toEqual({ old: { done: 0, total: 1 } });
     s.close();
+  });
+
+  it('migration 004 adds board positions to an existing v3 database and keeps its data', () => {
+    const v3 = new Database(dbPath);
+    v3.exec('CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)');
+    v3.transaction(() => {
+      for (const m of [migration001Initial, migration002CategoryAbbreviation, migration003SubtasksMilestones]) {
+        m.up(v3);
+        v3.prepare('INSERT INTO schema_migrations VALUES (?, ?, ?)').run(m.version, m.name, '2026-01-01');
+      }
+      v3.prepare(`INSERT INTO milestones (id, title, date, category_id, created_at, updated_at)
+        SELECT 'ms', 'v1', '2026-02-01', id, '2026-01-01', '2026-01-01' FROM categories WHERE is_default = 1`).run();
+      v3.prepare(`INSERT INTO tasks (id, title, category_id, position, created_at, updated_at, milestone_id)
+        SELECT 'old', 'old task', id, 0, '2026-01-01', '2026-01-01', 'ms' FROM categories WHERE is_default = 1`).run();
+    })();
+    v3.close();
+
+    const s = createServices(dbPath, { backup: false });
+    expect(schemaVersion(s.db)).toBe(4);
+    expect(s.tasks.get('old')).toMatchObject({ title: 'old task', milestoneId: 'ms' });
+    expect(s.boardLayout.list()).toEqual([]);
+    s.boardLayout.set([{ kind: 'task', id: 'old', x: 1, y: 2 }]);
+    s.close();
+    const again = createServices(dbPath, { backup: false });
+    expect(again.boardLayout.list()).toEqual([{ kind: 'task', id: 'old', x: 1, y: 2 }]);
+    again.close();
   });
 
   it('purging a task cascades notes, subtasks and reminder state at the DB level', () => {
@@ -161,15 +190,17 @@ describe('persistence (file database)', () => {
     s.notes.add(t.id, 'note', 'me');
     s.subtasks.add(t.id, 'step');
     s.milestones.create({ title: 'M', date: '2026-02-01T00:00:00Z' });
+    s.boardLayout.set([{ kind: 'task', id: t.id, x: 3, y: 4 }]);
     s.tasks.delete(t.id);
     const data = s.exportJson();
-    expect(data).toMatchObject({ app: 'TaskBoard', schemaVersion: 3 });
+    expect(data).toMatchObject({ app: 'TaskBoard', schemaVersion: 4 });
     expect(data.categories).toHaveLength(4);
     expect(data.tasks.map((x) => x.title)).toEqual(['archived one']);
     expect(data.tasks[0]!.archivedAt).not.toBeNull();
     expect(data.notes.map((n) => n.body)).toEqual(['note']);
     expect(data.subtasks.map((x) => [x.title, x.done])).toEqual([['step', false]]);
     expect(data.milestones.map((x) => x.title)).toEqual(['M']);
+    expect(data.boardPositions).toEqual([{ kind: 'task', id: t.id, x: 3, y: 4 }]);
     expect(data.tasks[0]!.milestoneId).toBeNull();
     expect(() => JSON.stringify(data)).not.toThrow();
     s.close();

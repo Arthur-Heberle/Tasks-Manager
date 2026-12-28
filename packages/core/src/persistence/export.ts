@@ -1,8 +1,10 @@
+import type { BoardPosition } from '../domains/boardLayout/model.js';
 import type { Category } from '../domains/categories/model.js';
 import type { Milestone } from '../domains/milestones/model.js';
 import type { Note } from '../domains/notes/model.js';
 import type { Subtask } from '../domains/subtasks/model.js';
 import type { Task } from '../domains/tasks/model.js';
+import { toBoardPosition } from './board-layout.sqlite-repository.js';
 import { toCategory } from './category.sqlite-repository.js';
 import type { Db } from './db.js';
 import { schemaVersion } from './migrations/index.js';
@@ -21,6 +23,8 @@ export interface JsonExport {
   notes: Note[];
   subtasks: Subtask[];
   milestones: Milestone[];
+  /** Where tasks and milestones sit on the Board. */
+  boardPositions: BoardPosition[];
 }
 
 /** Everything in the database as plain JSON (export only; there is no import). */
@@ -34,5 +38,6 @@ export function exportJson(db: Db, now: Date = new Date()): JsonExport {
     notes: (db.prepare('SELECT * FROM task_notes ORDER BY created_at, rowid').all() as never[]).map(toNote),
     subtasks: (db.prepare('SELECT * FROM subtasks ORDER BY task_id, position').all() as never[]).map(toSubtask),
     milestones: (db.prepare('SELECT * FROM milestones ORDER BY date, rowid').all() as never[]).map(toMilestone),
+    boardPositions: (db.prepare('SELECT * FROM board_positions ORDER BY rowid').all() as never[]).map(toBoardPosition),
   }))();
 }

@@ -12,7 +12,7 @@ between UI and core services.
   icon. Electron can't tell whether a tray is shown, so they're always there; each section loads their state when shown.
 - **Settings dialog** (1.6.0): a modal with sections on the left (Appearance, Tasks, Sorting, Widget, System,
   Claude / MCP, Updates) and the chosen one on the right; only that section is mounted. It opens on Appearance and
-  closes with Esc or a click outside. On/off options are switches (`views/shared/Switch.tsx`, also the Board's Sort switch).
+  closes with Esc or a click outside. On/off options are switches (`views/shared/Switch.tsx`, also the Kanban's Sort switch).
 - **Close = hide** to tray. **Quit** exits the process completely.
 - **Low-RAM tray mode:** when the main window is hidden, it is **destroyed** (not just hidden)
   to free memory (target about 60–80 MB in the tray). Showing it again (hotkey or tray) re-creates
@@ -68,6 +68,9 @@ Typed in `packages/desktop/src/shared/api.ts`.
 
   `onDataChanged` fires when any of them changes. The MCP server reads them from the same `settings.json`.
 - `tasks.setColumnOrder(columns)`: saves several columns' order in one transaction (see [board-ui](board-ui.md)).
+- Board (1.8.0): `layout.set(positions)` and `layout.createTaskAt(input, { x, y })` (same default due date rule as
+  `tasks.create`) mirror [board-layout](board-layout.md); `data.snapshot()` also returns `positions`. Settings keys:
+  `blackboardCategoryFilter` and `blackboardViewport` (`{ x, y, zoom }`, zoom 0.25–2, or `null` before the first open).
 - Transport: the preload exposes a raw `window.taskboard.call(method, args)` that resolves to
   `{ ok, value | error }`, and the renderer wraps it into `window.api`. Failed calls reject with an
   `ApiError` that keeps the domain error's `name` and `code` (contextBridge would drop them).
@@ -181,5 +184,5 @@ in main on startup, then every hour, and whenever settings change. It only runs 
   Measured: about 104 MB (hidden start) / 140 MB (after the window was destroyed) with the GPU on, and 67 MB
   with it off. Hotkey reopen took about 0.16 s.
 - The first time the window is closed, one notification says TaskBoard is still running in the tray.
-- Tray "New task" shows the window on the Board and focuses the To do quick-add. Idea kept for later:
+- Tray "New task" shows the window on the Kanban and focuses the To do quick-add. Idea kept for later:
   a small separate quick-add popup that doesn't open the board.

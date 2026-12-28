@@ -1,4 +1,5 @@
 import type { Repositories } from '../services.js';
+import { SqliteBoardLayoutRepository } from './board-layout.sqlite-repository.js';
 import { SqliteCategoryRepository } from './category.sqlite-repository.js';
 import type { Db } from './db.js';
 import { SqliteMilestoneRepository } from './milestone.sqlite-repository.js';
@@ -15,6 +16,7 @@ export function createRepositories(db: Db): Repositories {
     reminders: new SqliteReminderRepository(db),
     subtasks: new SqliteSubtaskRepository(db),
     milestones: new SqliteMilestoneRepository(db),
+    boardLayout: new SqliteBoardLayoutRepository(db),
   };
 }
 

@@ -68,6 +68,22 @@ describe('settings store', () => {
     expect(() => store.set({ roadmapAutoScale: 'yes' as never })).toThrow(/roadmapAutoScale/);
   });
 
+  it('saves the Board filter and viewport; rejects a bad viewport', () => {
+    const file = join(dir, 'settings.json');
+    const store = createSettingsStore(file);
+    expect(store.get()).toMatchObject({ blackboardCategoryFilter: [], blackboardViewport: null });
+    store.set({ blackboardCategoryFilter: ['a', 'a'], blackboardViewport: { x: -10.5, y: 3, zoom: 0.5 } });
+    expect(createSettingsStore(file).get()).toMatchObject({
+      blackboardCategoryFilter: ['a'],
+      blackboardViewport: { x: -10.5, y: 3, zoom: 0.5 },
+    });
+    for (const bad of [{ x: 0, y: 0, zoom: 9 }, { x: null, y: 0, zoom: 1 }, { x: 0, y: 0 }, 'x', []]) {
+      expect(() => store.set({ blackboardViewport: bad as never })).toThrow(/blackboardViewport/);
+    }
+    store.set({ blackboardViewport: null });
+    expect(store.get().blackboardViewport).toBeNull();
+  });
+
   it('saves sort rules (copied, extra keys dropped) and rejects invalid ones', () => {
     const file = join(dir, 'settings.json');
     const store = createSettingsStore(file);

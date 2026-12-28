@@ -39,6 +39,11 @@ export interface TaskActions {
   updateMilestone(...a: Args<Api['milestones']['update']>): Promise<Milestone | undefined>;
   deleteMilestone(id: string): Promise<boolean>;
 
+  /** Saves where items sit on the Board. */
+  setPositions(...a: Args<Api['layout']['set']>): Promise<boolean>;
+  /** Creates a task at a spot on the Board. */
+  createTaskAt(...a: Args<Api['layout']['createTaskAt']>): Promise<Task | undefined>;
+
   createCategory(...a: Args<Api['categories']['create']>): Promise<Category | undefined>;
   updateCategory(...a: Args<Api['categories']['update']>): Promise<Category | undefined>;
   deleteCategory(id: string): Promise<boolean>;
@@ -69,7 +74,15 @@ export interface TaskData extends Snapshot {
   actions: TaskActions;
 }
 
-const EMPTY: Snapshot = { tasks: [], archived: [], categories: [], noteCounts: {}, subtaskCounts: {}, milestones: [] };
+const EMPTY: Snapshot = {
+  tasks: [],
+  archived: [],
+  categories: [],
+  noteCounts: {},
+  subtaskCounts: {},
+  milestones: [],
+  positions: [],
+};
 
 const TaskDataContext = createContext<TaskData | null>(null);
 
@@ -176,6 +189,9 @@ export function TaskDataProvider({ api, onError, children }: TaskDataProviderPro
       createMilestone: (input) => run(() => api.milestones.create(input)),
       updateMilestone: (id, patch) => run(() => api.milestones.update(id, patch)),
       deleteMilestone: (id) => ok(() => api.milestones.delete(id)),
+
+      setPositions: (positions) => ok(() => api.layout.set(positions)),
+      createTaskAt: (input, point) => run(() => api.layout.createTaskAt(input, point)),
 
       createCategory: (input) => run(() => api.categories.create(input)),
       updateCategory: (id, patch) => run(() => api.categories.update(id, patch)),

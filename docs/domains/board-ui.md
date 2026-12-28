@@ -1,7 +1,7 @@
 # Domain: board-ui
 
 ## Purpose
-The Kanban board: the **first view** registered in the [views](views.md) framework. It uses
+The Kanban board (tab **Kanban**; called "Board" before 1.8.0, id still `board`): the **first view** registered in the [views](views.md) framework. It uses
 the shared `useTaskData()` hook and the shared `TaskCard`, drawer and filter components.
 
 ## Responsibilities
@@ -70,7 +70,7 @@ the shared `useTaskData()` hook and the shared `TaskCard`, drawer and filter com
 - **Settings → Sorting** edits the rules. Each row has a field, a direction button, ↑, ↓ and ×, and there is an
   "Add rule" button. A field can be used once, and adding the first rule switches sorting on. Settings also has the
   on/off switch and **Sort Done too**. The rules are in [tasks](tasks.md).
-- **Board toolbar:** a **Sort** switch, the same setting as in Settings. It is disabled, with the tooltip
+- **Kanban toolbar:** a **Sort** switch, the same setting as in Settings. It is disabled, with the tooltip
   "Add sort rules in Settings", when there are no rules. Switching it off goes back to the manual order and keeps
   the rules.
 - With sorting on, To do and Doing follow the rules. Done follows them only with "Sort Done too", and otherwise keeps

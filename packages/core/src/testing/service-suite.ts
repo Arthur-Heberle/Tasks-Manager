@@ -513,6 +513,71 @@ export function serviceSuite(label: string, make: (now: () => Date) => Services)
   });
 }
 
+/** Free positions on the Board (blackboard). Same behaviour for every repository implementation. */
+export function boardLayoutSuite(label: string, make: (now: () => Date) => Services): void {
+  describe(`board layout (${label})`, () => {
+    let s: Services;
+    beforeEach(() => {
+      s = make(fakeClock().now);
+    });
+
+    it('saves, moves and lists positions of tasks and milestones, without touching updatedAt', () => {
+      const t = s.tasks.create({ title: 'x' });
+      const m = s.milestones.create({ title: 'M', date: '2026-02-01T00:00:00Z' });
+      expect(s.boardLayout.list()).toEqual([]);
+      s.boardLayout.set([
+        { kind: 'task', id: t.id, x: 1.5, y: -20 },
+        { kind: 'milestone', id: m.id, x: 0, y: 0 },
+      ]);
+      s.boardLayout.set([{ kind: 'task', id: t.id, x: 300, y: 40 }]);
+      const list = s.boardLayout.list();
+      expect(list).toHaveLength(2);
+      expect(list).toContainEqual({ kind: 'task', id: t.id, x: 300, y: 40 });
+      expect(list).toContainEqual({ kind: 'milestone', id: m.id, x: 0, y: 0 });
+      expect(s.tasks.get(t.id)!.updatedAt).toBe(t.updatedAt);
+    });
+
+    it('ignores items that no longer exist and rejects bad input without saving anything', () => {
+      const t = s.tasks.create({ title: 'x' });
+      s.boardLayout.set([
+        { kind: 'task', id: 'gone', x: 1, y: 1 },
+        { kind: 'milestone', id: 'gone', x: 1, y: 1 },
+      ]);
+      expect(s.boardLayout.list()).toEqual([]);
+      const good = { kind: 'task' as const, id: t.id, x: 1, y: 1 };
+      expect(() => s.boardLayout.set([good, { ...good, x: NaN }])).toThrow(/finite/);
+      expect(() => s.boardLayout.set([good, { ...good, y: Infinity }])).toThrow(/finite/);
+      expect(() => s.boardLayout.set([good, { ...good, kind: 'note' as never }])).toThrow(/kind/);
+      expect(() => s.boardLayout.set('nope' as never)).toThrow(/list/);
+      expect(s.boardLayout.list()).toEqual([]);
+    });
+
+    it('archiving keeps the position; purging a task or deleting a milestone removes it', () => {
+      const t = s.tasks.create({ title: 'x' });
+      const m = s.milestones.create({ title: 'M', date: '2026-02-01T00:00:00Z' });
+      s.boardLayout.set([
+        { kind: 'task', id: t.id, x: 5, y: 6 },
+        { kind: 'milestone', id: m.id, x: 7, y: 8 },
+      ]);
+      s.tasks.delete(t.id);
+      s.tasks.restore(t.id);
+      expect(s.boardLayout.list()).toContainEqual({ kind: 'task', id: t.id, x: 5, y: 6 });
+      s.milestones.delete(m.id);
+      s.tasks.purge(t.id);
+      expect(s.boardLayout.list()).toEqual([]);
+    });
+
+    it('createTaskAt creates the task at a spot; a bad position creates nothing', () => {
+      const t = s.boardLayout.createTaskAt({ title: ' Idea ' }, { x: 10, y: 20 });
+      expect(t).toMatchObject({ title: 'Idea', status: 'todo' });
+      expect(s.boardLayout.list()).toEqual([{ kind: 'task', id: t.id, x: 10, y: 20 }]);
+      expect(() => s.boardLayout.createTaskAt({ title: 'bad' }, { x: NaN, y: 0 })).toThrow(/finite/);
+      expect(() => s.boardLayout.createTaskAt({ title: ' ' }, { x: 0, y: 0 })).toThrow(/title/);
+      expect(s.tasks.list()).toHaveLength(1);
+    });
+  });
+}
+
 /** Pure rule tests (no repository). */
 export function pureReminderSuite(): void {
   describe('computeDueReminders (pure)', () => {

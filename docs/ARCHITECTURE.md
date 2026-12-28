@@ -39,11 +39,13 @@ criteria, so a single Claude session can be handed one domain and build it on it
 | notes | domain | [notes.md](domains/notes.md) |
 | subtasks | domain | [subtasks.md](domains/subtasks.md) |
 | milestones | domain | [milestones.md](domains/milestones.md) |
+| board-layout | domain | [board-layout.md](domains/board-layout.md) |
 | reminders | domain + desktop runner | [reminders.md](domains/reminders.md) |
 | persistence | infrastructure | [persistence.md](domains/persistence.md) |
 | desktop-shell | adapter (Electron main) | [desktop-shell.md](domains/desktop-shell.md) |
 | views (dashboards) | adapter (React renderer) | [views.md](domains/views.md) |
-| board-ui | adapter, first view | [board-ui.md](domains/board-ui.md) |
+| board-ui | adapter, first view (Kanban) | [board-ui.md](domains/board-ui.md) |
+| blackboard | adapter, view ("Board") | [blackboard.md](domains/blackboard.md) |
 | widget | adapter (Electron window + React) | [widget.md](domains/widget.md) |
 | mcp | adapter (Claude Code) | [mcp.md](domains/mcp.md) |
 | cli | adapter (phase 2) | [cli.md](domains/cli.md) |
@@ -59,6 +61,7 @@ packages/
       notes/        model.ts, service.ts, repository.ts
       subtasks/     model.ts, service.ts, repository.ts
       milestones/   model.ts, service.ts, repository.ts
+      boardLayout/  model.ts, service.ts, repository.ts
       reminders/    model.ts, service.ts (pure "what is due" rules)
     src/persistence/
       db.ts, migrations/, *.sqlite-repository.ts
@@ -70,7 +73,7 @@ packages/
     src/preload/    contextBridge transport (window.taskboard)
     src/renderer/   app/ (shell, switcher, settings, toasts, strings),
                     views/ (registry, useTaskData, viewState, shared/ components,
-                    board/ = Kanban, archive/), widget-ui (session 3)
+                    board/ = Kanban, blackboard/ = Board, roadmap/, archive/), widget-ui (session 3)
   mcp/
     src/            MCP tools → core services
   cli/              phase 2

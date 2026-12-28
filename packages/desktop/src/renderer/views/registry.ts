@@ -1,4 +1,5 @@
 import { archiveView } from './archive/index.js';
+import { blackboardView } from './blackboard/index.js';
 import { boardView } from './board/index.js';
 import { roadmapView } from './roadmap/index.js';
 import type { ViewDefinition } from './types.js';
@@ -9,6 +10,7 @@ import type { ViewDefinition } from './types.js';
  */
 export const VIEWS: readonly ViewDefinition[] = [
   boardView,
+  blackboardView,
   roadmapView,
   archiveView,
 ];

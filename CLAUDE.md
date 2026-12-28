@@ -15,7 +15,11 @@ while the desktop app is closed.
 - **Easy interaction first**: drag tasks, check them off, quick-add.
 - **Kanban board**: columns To do / Doing / Done, with drag & drop. It is the first of several
   planned **dashboards (views)**. The UI is built so new dashboards can be added easily.
-- **Roadmap**: a second dashboard. Dated tasks and milestones on a calendar line (ticks per day / week / month,
+- **Board**: a literal blackboard where every task and milestone floats where you drag it (endless, pan and zoom), with
+  a chalk arrow from each task to its milestone. Double-click adds a task; drag a card's dot to a milestone to link, click
+  an arrow to unlink; Ctrl+click or Shift+drag to move several. Its own saved category filter. Positions are in the DB.
+  (Code id `blackboard`; the Kanban keeps the id `board`.)
+- **Roadmap**: another dashboard. Dated tasks and milestones on a calendar line (ticks per day / week / month,
   always shown, up to 1 year ahead), **vertical or horizontal** (switch, remembered). Cards alternate sides with their date on the other side; milestones are
   markers centred on the line (the arrow opens a side panel of their linked tasks; clicking one goes to it and opens it); a task shows its
   milestone as a ◆ chip; a sticky date follows the scroll (Day / Week / Month zoom). Visual zoom 25%–200% with
@@ -29,7 +33,7 @@ while the desktop app is closed.
   chips. Deleting a category moves its tasks to **Tasks**.
 - **Sorting**: Settings → Sorting holds several sort rules at once (priority, due date, title, created, updated,
   reminder, milestone, subtask progress; rule 1 first, later rules break ties, empty values last). A Sort switch
-  on the Board tab turns it on and off. It applies to the board, the widget and Claude's `list_tasks` (Done only
+  on the Kanban tab turns it on and off. It applies to the Kanban, the widget and Claude's `list_tasks` (Done only
   with "Sort Done too"; the Archive is never sorted). Reordering a card by hand saves the sorted order and turns
   sorting off.
 - **Mark as done** with a square checkbox with rounded corners on every task.
@@ -37,9 +41,9 @@ while the desktop app is closed.
   (written by the user or by Claude). Notes also open in a flyout that slides out of the card.
 - **Subtasks**: a checklist inside each task (title, done, one optional note). Cards and the widget show a
   `2/5` counter. Ticking the last subtask completes the task; unticking one on a done task moves it to Doing.
-- **Search**, quick-add and full keyboard use. The "+" in the Board's add-task field (or `Ctrl+N` / `N`) creates the task
+- **Search**, quick-add and full keyboard use. The "+" in the Kanban's add-task field (or `Ctrl+N` / `N`) creates the task
   and opens it in the side panel to fill in the details.
-- **Default due date**: a task created without a due date (Board, widget, Claude's `create_task`) is due the next day
+- **Default due date**: a task created without a due date (Kanban, Board, widget, Claude's `create_task`) is due the next day
   at 09:00. Settings → Tasks → Default due date changes it: none, or N days after creation.
 - **Archive**: deleting archives a task (with Undo). Done tasks are auto-archived after N days
   (default 7). The Archive view restores or deletes permanently. JSON export of everything.
@@ -62,7 +66,7 @@ while the desktop app is closed.
 ## Stack
 
 - TypeScript, npm workspaces monorepo
-- Electron + React + Vite (desktop app), `@dnd-kit` (drag & drop), Inter + Space Grotesk via `@fontsource` (bundled, offline)
+- Electron + React + Vite (desktop app), `@dnd-kit` (drag & drop), React Flow (`@xyflow/react`, the Board's canvas), Inter + Space Grotesk + Caveat via `@fontsource` (bundled, offline)
 - SQLite via `better-sqlite3` (WAL mode), stored at `%APPDATA%\TaskBoard\tasks.db` (Linux: `~/TaskBoard/tasks.db`)
 - `@modelcontextprotocol/sdk` (MCP server, stdio)
 - vitest (tests), electron-builder (Windows installer; Linux AppImage + .deb, built on release by GitHub Actions)

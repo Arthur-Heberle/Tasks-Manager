@@ -2425,6 +2425,193 @@ button {
   font-size: 12px;
 }
 
+/* ---------- Board: the blackboard (dark slate in both themes) ---------- */
+
+.bb {
+  --bb-slate: #24302c;
+  --bb-chalk: #eef0e8;
+  --bb-dust: rgba(238, 240, 232, 0.28);
+  --bb-hand: 'Caveat', 'Segoe Print', cursive;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.bb__canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 8px 20px 0;
+  overflow: hidden;
+  border: 7px solid #6f5338;
+  border-radius: 8px;
+  /* Wiped-chalk smudges over slate. */
+  background:
+    radial-gradient(60% 45% at 22% 28%, rgba(255, 255, 255, 0.05), transparent 70%),
+    radial-gradient(50% 55% at 78% 66%, rgba(255, 255, 255, 0.045), transparent 70%),
+    var(--bb-slate);
+  box-shadow: inset 0 0 34px rgba(0, 0, 0, 0.45);
+}
+
+.bb .react-flow {
+  background: transparent;
+  font: inherit;
+}
+
+.bb .react-flow__attribution {
+  background: transparent;
+}
+
+.bb .react-flow__attribution a {
+  color: rgba(238, 240, 232, 0.5);
+}
+
+.bb__empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--bb-chalk);
+  font: 600 30px/1.2 var(--bb-hand);
+  pointer-events: none;
+}
+
+.bb-task {
+  position: relative;
+  width: 240px;
+}
+
+.bb-task .card {
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+
+.bb-task.is-selected .card {
+  outline: 2px solid var(--bb-chalk);
+  outline-offset: 3px;
+}
+
+.bb-draft__input {
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  outline: 0;
+  background: none;
+}
+
+/* the chalk dot under a card: drag it to a milestone */
+.bb .react-flow__handle.bb-link {
+  bottom: -5px;
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--bb-slate);
+  background: var(--bb-chalk);
+  opacity: 0.55;
+  transition: opacity 120ms var(--ease);
+}
+
+/* a bigger area to grab than the dot itself */
+.bb .react-flow__handle.bb-link::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
+
+.bb-task:hover .react-flow__handle.bb-link {
+  opacity: 1;
+}
+
+.bb-milestone {
+  --bb-tint: color-mix(in srgb, var(--cat) 45%, var(--bb-chalk));
+  position: relative;
+  max-width: 280px;
+  color: var(--bb-tint);
+  border: 2px solid var(--bb-tint);
+  /* Uneven corners look drawn by hand. */
+  border-radius: 22px 14px 26px 12px / 14px 24px 12px 22px;
+  background: var(--bb-slate);
+}
+
+.bb-milestone.is-selected {
+  outline: 2px dashed var(--bb-chalk);
+  outline-offset: 5px;
+}
+
+.bb-milestone.is-target {
+  box-shadow: 0 0 0 5px var(--bb-dust);
+}
+
+.bb-milestone__body {
+  display: block;
+  padding: 8px 18px 10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: inherit;
+}
+
+.bb-milestone__title {
+  display: block;
+  overflow-wrap: anywhere;
+  font: 600 27px/1.1 var(--bb-hand);
+}
+
+.bb-milestone__meta {
+  display: block;
+  margin-top: 2px;
+  color: var(--bb-chalk);
+  font-size: 12px;
+}
+
+/* covers the whole milestone, but only while a link is being drawn */
+.bb .react-flow__handle.bb-target {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  border: 0;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bb-milestone.is-target .react-flow__handle.bb-target {
+  pointer-events: all;
+}
+
+.bb-arrow path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bb-arrow__line {
+  stroke: var(--bb-chalk);
+  stroke-width: 2.4;
+  opacity: 0.85;
+}
+
+.bb-arrow__dust {
+  stroke: var(--bb-dust);
+  stroke-width: 5;
+  stroke-dasharray: 1 5 3 7;
+}
+
+.bb-arrow__hit {
+  stroke: transparent;
+  stroke-width: 18;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.bb-arrow:not(.bb-arrow--drawing):hover .bb-arrow__line {
+  stroke: #ffb3a8;
+  stroke-dasharray: 7 7;
+}
+
 /* ---------- popover, modal, toasts ---------- */
 
 .popover {

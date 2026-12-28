@@ -1,6 +1,7 @@
 /** Small stroke icons (24-unit grid, drawn at 16px by default). */
 const PATHS = {
   board: 'M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z',
+  blackboard: 'M3 4h18v13H3zM7 21l2-4M17 21l-2-4M7 8h4M13 13l4-4',
   roadmap: 'M4 7h6M8 12h8M12 17h8M4 4v16',
   diamond: 'M12 4l8 8-8 8-8-8z',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',

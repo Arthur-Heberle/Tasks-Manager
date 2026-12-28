@@ -4,6 +4,8 @@
  * which must never load core's runtime (it pulls in better-sqlite3).
  */
 import type {
+  BoardPoint,
+  BoardPosition,
   Category,
   CreateCategoryInput,
   CreateMilestoneInput,
@@ -26,6 +28,7 @@ import type {
 } from '@taskboard/core';
 import { DEFAULT_HOTKEY } from './hotkey.js';
 
+export type { BoardPoint, BoardPosition };
 export type { Category, Milestone, Note, NoteAuthor, Priority, SortRule, Subtask, SubtaskCount, Task, TaskStatus };
 
 /** Everything a view needs in one round trip. */
@@ -42,6 +45,8 @@ export interface Snapshot {
   subtaskCounts: Record<string, SubtaskCount>;
   /** Every milestone, by date. */
   milestones: Milestone[];
+  /** Where tasks (archived included) and milestones sit on the Board. Items never placed are absent. */
+  positions: BoardPosition[];
 }
 
 export const THEMES = ['system', 'light', 'dark'] as const;
@@ -64,6 +69,15 @@ export const ROADMAP_SCALE_MAX = 2;
 /** With auto time scale on: zooming out below / in above these switches Day / Week / Month. */
 export const ROADMAP_AUTO_OUT = 0.5;
 export const ROADMAP_AUTO_IN = 2;
+
+/** Zoom range of the Board (1 = 100%). */
+export const BLACKBOARD_ZOOM_MIN = 0.25;
+export const BLACKBOARD_ZOOM_MAX = 2;
+export interface BlackboardViewport {
+  x: number;
+  y: number;
+  zoom: number;
+}
 
 export interface Settings {
   theme: Theme;
@@ -90,9 +104,9 @@ export interface Settings {
   widgetShowDone: boolean;
   /** Widget window opacity, 0.4–1. */
   widgetOpacity: number;
-  /** Category filter chips selected in the main window (restored after the window is re-created). */
+  /** Category filter chips selected in the Kanban (restored after the window is re-created). */
   categoryFilter: string[];
-  /** The Roadmap's own category filter (independent from the Board's). */
+  /** The Roadmap's own category filter (independent from the Kanban's). */
   roadmapCategoryFilter: string[];
   /** Roadmap time scale. */
   roadmapZoom: RoadmapZoom;
@@ -102,7 +116,11 @@ export interface Settings {
   roadmapScale: Record<RoadmapLayout, number>;
   /** Zooming out below 50% / in past 200% switches the Roadmap time scale (Day / Week / Month). */
   roadmapAutoScale: boolean;
-  /** Board, widget and MCP `list_tasks` follow `taskSortRules` (only when there is at least one rule). */
+  /** The Board's (blackboard) own category filter. */
+  blackboardCategoryFilter: string[];
+  /** Pan and zoom of the Board; null until it is first opened (then everything is fitted in view). */
+  blackboardViewport: BlackboardViewport | null;
+  /** Kanban, widget and MCP `list_tasks` follow `taskSortRules` (only when there is at least one rule). */
   taskSortEnabled: boolean;
   /** Sort rules, in priority order (rule 1 decides first). Kept while sorting is off. */
   taskSortRules: SortRule[];
@@ -128,6 +146,8 @@ export const DEFAULT_SETTINGS: Settings = {
   roadmapLayout: 'horizontal',
   roadmapScale: { horizontal: 1, vertical: 1 },
   roadmapAutoScale: true,
+  blackboardCategoryFilter: [],
+  blackboardViewport: null,
   taskSortEnabled: false,
   taskSortRules: [],
   taskSortDone: false,
@@ -173,6 +193,11 @@ export interface ApiMethods {
   'milestones.update': (id: string, patch: UpdateMilestonePatch) => Milestone;
   'milestones.delete': (id: string) => void;
   'milestones.list': () => Milestone[];
+
+  /** Saves where items sit on the Board. Items that no longer exist are ignored. */
+  'layout.set': (positions: BoardPosition[]) => void;
+  /** Creates a task at a spot on the Board, in one step. Same default due date rule as `tasks.create`. */
+  'layout.createTaskAt': (input: CreateTaskInput, point: BoardPoint) => Task;
 
   'categories.create': (input: CreateCategoryInput) => Category;
   'categories.update': (id: string, patch: UpdateCategoryPatch) => Category;
@@ -258,6 +283,8 @@ export const MUTATING_METHODS: ReadonlySet<ApiMethod> = new Set<ApiMethod>([
   'milestones.create',
   'milestones.update',
   'milestones.delete',
+  'layout.set',
+  'layout.createTaskAt',
   'categories.create',
   'categories.update',
   'categories.delete',
@@ -301,7 +328,7 @@ export const IPC_CALL = 'taskboard:call';
 export const IPC_DATA_CHANGED = 'taskboard:data-changed';
 /** Main → renderer: open this task's detail drawer (notification or widget click). */
 export const IPC_OPEN_TASK = 'taskboard:open-task';
-/** Main → renderer: tray "New task" (go to the board and focus quick-add). */
+/** Main → renderer: tray "New task" (go to the Kanban and focus quick-add). */
 export const IPC_NEW_TASK = 'taskboard:new-task';
 
 /** Errors cross IPC as plain data so the renderer keeps the name, code and message. */
@@ -325,6 +352,7 @@ export interface TaskBoardApi {
   tasks: Group<'tasks'>;
   categories: Group<'categories'>;
   milestones: Group<'milestones'>;
+  layout: Group<'layout'>;
   notes: Group<'notes'>;
   subtasks: Group<'subtasks'>;
   app: Group<'app'>;

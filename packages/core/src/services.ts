@@ -1,3 +1,5 @@
+import { BoardLayoutService } from './domains/boardLayout/service.js';
+import type { BoardLayoutRepository } from './domains/boardLayout/repository.js';
 import { CategoryService } from './domains/categories/service.js';
 import type { CategoryRepository } from './domains/categories/repository.js';
 import { MilestoneService } from './domains/milestones/service.js';
@@ -19,6 +21,7 @@ export interface Repositories {
   reminders: ReminderRepository;
   subtasks: SubtaskRepository;
   milestones: MilestoneRepository;
+  boardLayout: BoardLayoutRepository;
 }
 
 export interface Services {
@@ -28,6 +31,7 @@ export interface Services {
   reminders: ReminderService;
   subtasks: SubtaskService;
   milestones: MilestoneService;
+  boardLayout: BoardLayoutService;
 }
 
 export function buildServices(repos: Repositories, rt: Runtime): Services {
@@ -39,5 +43,6 @@ export function buildServices(repos: Repositories, rt: Runtime): Services {
     reminders: new ReminderService(repos.reminders, repos.tasks, rt),
     subtasks: new SubtaskService(repos.subtasks, repos.tasks, tasks, rt),
     milestones: new MilestoneService(repos.milestones, repos.categories, rt),
+    boardLayout: new BoardLayoutService(repos.boardLayout, repos.tasks, repos.milestones, tasks, rt),
   };
 }
