@@ -3,10 +3,12 @@
 // 2. Windows: while it runs, every file of the app can still be renamed. The NSIS updater renames each file of the
 //    install folder and gives up on the first failure ("Failed to uninstall old application files"), so a running
 //    MCP server (Claude Code keeps one per session) must not lock anything, e.g. app.asar.
+// The first check runs a copy outside the repo: from inside it, Node would find a missing package in the repo's own
+// node_modules, and the check would pass for a server that crashes once installed (1.8.0).
 // Usage: npm run check:mcp [-- <unpacked dir>]   (default: packages/desktop/release/win-unpacked or linux-unpacked)
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { existsSync, mkdtempSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -30,15 +32,23 @@ function* files(d) {
 }
 
 const dataDir = mkdtempSync(join(tmpdir(), 'taskboard-check-mcp-'));
-const client = new Client({ name: 'taskboard-check-mcp', version: '1.0.0' });
-const transport = new StdioClientTransport({
-  command: exe,
-  args: [entry],
-  env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', TASKBOARD_DB_PATH: join(dataDir, 'tasks.db') },
-  stderr: 'inherit',
-});
+const start = async (script) => {
+  const client = new Client({ name: 'taskboard-check-mcp', version: '1.0.0' });
+  await client.connect(
+    new StdioClientTransport({
+      command: exe,
+      args: [script],
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', TASKBOARD_DB_PATH: join(dataDir, 'tasks.db') },
+      stderr: 'inherit',
+    }),
+  );
+  return client;
+};
+let client;
 try {
-  await client.connect(transport);
+  const copy = join(dataDir, 'mcp');
+  cpSync(join(dir, 'resources', 'mcp'), copy, { recursive: true });
+  client = await start(join(copy, 'mcp.mjs'));
   const { tools } = await client.listTools();
   const names = tools.map((t) => t.name);
   for (const t of ['list_tasks', 'create_task', 'update_task', 'complete_task']) {
@@ -49,6 +59,9 @@ try {
   console.log(`check-mcp: server OK (${names.length} tools, list_tasks works)`);
 
   if (IS_WINDOWS) {
+    await client.close();
+    client = await start(entry);
+    await client.callTool({ name: 'list_tasks', arguments: {} });
     let count = 0;
     for (const f of [...files(dir)]) {
       try {
@@ -62,6 +75,6 @@ try {
     console.log(`check-mcp: ${count} files renamable while the server runs`);
   }
 } finally {
-  await client.close();
+  await client?.close();
   rmSync(dataDir, { recursive: true, force: true });
 }

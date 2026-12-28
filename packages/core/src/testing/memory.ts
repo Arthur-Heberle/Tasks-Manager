@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { BoardPosition } from '../domains/boardLayout/model.js';
+import type { BoardArrow, BoardPosition } from '../domains/boardLayout/model.js';
 import type { BoardLayoutRepository } from '../domains/boardLayout/repository.js';
 import { CATEGORY_SEEDS, type Category } from '../domains/categories/model.js';
 import type { CategoryRepository } from '../domains/categories/repository.js';
@@ -23,6 +23,7 @@ export function createMemoryRepositories(options: { seed?: boolean } = {}): Repo
   const subtasks = new Map<string, Subtask>();
   const milestones = new Map<string, Milestone>();
   const positions = new Map<string, BoardPosition>();
+  const arrows = new Map<string, BoardArrow>();
   const sent = new Map<string, string>();
   const sentKey = (taskId: string, kind: ReminderKind) => `${taskId}:${kind}`;
 
@@ -70,6 +71,7 @@ export function createMemoryRepositories(options: { seed?: boolean } = {}): Repo
     delete(id) {
       tasks.delete(id);
       positions.delete(`task:${id}`);
+      arrows.delete(id);
       for (const note of [...notes.values()]) if (note.taskId === id) notes.delete(note.id);
       for (const sub of [...subtasks.values()]) if (sub.taskId === id) subtasks.delete(sub.id);
       sent.delete(sentKey(id, 'remind'));
@@ -138,6 +140,7 @@ export function createMemoryRepositories(options: { seed?: boolean } = {}): Repo
     delete(id) {
       milestones.delete(id);
       positions.delete(`milestone:${id}`);
+      for (const a of [...arrows.values()]) if (a.milestoneId === id) arrows.delete(a.taskId);
       for (const t of tasks.values()) if (t.milestoneId === id) t.milestoneId = null;
     },
     reassignCategory(from, to) {
@@ -148,6 +151,9 @@ export function createMemoryRepositories(options: { seed?: boolean } = {}): Repo
   const boardLayoutRepo: BoardLayoutRepository = {
     list: () => [...positions.values()].map((p) => ({ ...p })),
     upsert: (p) => void positions.set(`${p.kind}:${p.id}`, { ...p }),
+    listArrows: () => structuredClone([...arrows.values()]),
+    upsertArrow: (a) => void arrows.set(a.taskId, structuredClone(a)),
+    deleteArrow: (taskId) => void arrows.delete(taskId),
   };
 
   return {

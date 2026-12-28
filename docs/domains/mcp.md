@@ -80,7 +80,8 @@ It lives **outside `app.asar`** on purpose: agents keep the server running, and 
 `packages/desktop/electron.vite.mcp.config.ts` builds it into `out/mcp` (everything bundled, plus its own copy of
 `better-sqlite3` with the one native prebuild); electron-builder ships that as `extraResources` → `resources/mcp/`. A
 build guard fails if the bundle imports anything else. `npm run check:mcp` (run by `npm run release` and CI) starts
-the packaged server, calls its tools and, on Windows, checks that every file of the app can be renamed while it runs.
+a copy of the packaged server outside the repo (inside it, Node would find missing packages in the repo's own
+`node_modules`), calls its tools and, on Windows, checks that every file of the app can be renamed while it runs.
 
 **Updating from 1.5.0 or earlier.** Up to 1.5.0 the server was `resources\app.asar\out\main\mcp.js`. That path is now
 a stub that prints the new path and exits. To update:

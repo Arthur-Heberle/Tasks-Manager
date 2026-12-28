@@ -16,8 +16,8 @@ while the desktop app is closed.
 - **Kanban board**: columns To do / Doing / Done, with drag & drop. It is the first of several
   planned **dashboards (views)**. The UI is built so new dashboards can be added easily.
 - **Board**: a literal blackboard where every task and milestone floats where you drag it (endless, pan and zoom), with
-  a chalk arrow from each task to its milestone. Double-click adds a task; drag a card's dot to a milestone to link, click
-  an arrow to unlink; Ctrl+click or Shift+drag to move several. Its own saved category filter. Positions are in the DB.
+  a chalk arrow from each task to its milestone. Double-click adds a task; drag a card's dot to a milestone to link, drag an
+  arrow to bend it (as many bends as you like), click it for its dots and a × that unlinks; the wheel zooms; Ctrl+click or Shift+drag to move several. Its own saved category filter. Positions are in the DB.
   (Code id `blackboard`; the Kanban keeps the id `board`.)
 - **Roadmap**: another dashboard. Dated tasks and milestones on a calendar line (ticks per day / week / month,
   always shown, up to 1 year ahead), **vertical or horizontal** (switch, remembered). Cards alternate sides with their date on the other side; milestones are

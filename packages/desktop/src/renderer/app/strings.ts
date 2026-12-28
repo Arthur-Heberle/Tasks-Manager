@@ -156,12 +156,16 @@ export const t = {
 
   blackboard: {
     label: 'Board',
-    hint: 'Double-click to add a task · Drag anything to move it · Drag the dot under a card to a milestone to link it · Click an arrow to unlink · Ctrl+click or Shift+drag to select · Drag empty space or scroll to pan · Ctrl + wheel to zoom',
+    hint: 'Double-click to add a task · Drag anything to move it · Drag the dot under a card to a milestone to link it · Drag an arrow to bend it, click it to edit or unlink · Ctrl+click or Shift+drag to select · Drag empty space to pan · Scroll to zoom',
     empty: 'Double-click anywhere to add a task.',
     noMatches: 'No tasks or milestones match the filter.',
     draft: 'New task title',
     draftPlaceholder: 'What needs doing?',
     link: (title: string) => `Drag to a milestone to link “${title}”`,
+    arrow: (task: string, milestone: string) => `Arrow from “${task}” to “${milestone}”`,
+    arrowHint: 'Drag to bend, click to edit or unlink',
+    bend: (n: number) => `Bend ${n}`,
+    bendHint: 'Drag to move, double-click to remove',
     unlink: (task: string, milestone: string) => `Unlink “${task}” from “${milestone}”`,
     unlinked: 'Link removed',
     hiddenByFilter: 'Task added, but the current filter or search hides it',

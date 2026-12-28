@@ -20,6 +20,9 @@ extraResources:
   # resources/mcp/mcp.mjs: the MCP server + its own better-sqlite3 (built by electron.vite.mcp.config.ts).
   - from: out/mcp
     to: mcp
+  # On its own: electron-builder silently drops a node_modules folder at the root of `from` (1.8.0 shipped without it).
+  - from: out/mcp/node_modules
+    to: mcp/node_modules
 asarUnpack:
   - '**/*.node'
 # better-sqlite3 and koffi ship Node-API prebuilds: nothing to compile for Electron.

@@ -65,6 +65,7 @@ export function snapshot(board: TaskBoard): Snapshot {
     subtaskCounts: board.subtasks.countsByTask(),
     milestones: board.milestones.list(),
     positions: board.boardLayout.list(),
+    arrows: board.boardLayout.listArrows(),
   };
 }
 
@@ -110,6 +111,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     'milestones.list': () => board.milestones.list(),
 
     'layout.set': (positions) => board.boardLayout.set(positions),
+    'layout.setArrow': (arrow) => board.boardLayout.setArrow(arrow),
     'layout.createTaskAt': (input, point) => board.boardLayout.createTaskAt(withDefaultDue(input), point),
 
     'categories.create': (input) => board.categories.create(input),

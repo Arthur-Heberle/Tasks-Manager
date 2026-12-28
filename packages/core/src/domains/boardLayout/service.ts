@@ -4,7 +4,7 @@ import type { MilestoneRepository } from '../milestones/repository.js';
 import type { CreateTaskInput, Task } from '../tasks/model.js';
 import type { TaskRepository } from '../tasks/repository.js';
 import type { TaskService } from '../tasks/service.js';
-import { BOARD_ITEM_KINDS, type BoardPoint, type BoardPosition } from './model.js';
+import { BOARD_ITEM_KINDS, type BoardArrow, type BoardPoint, type BoardPosition } from './model.js';
 import type { BoardLayoutRepository } from './repository.js';
 
 /** Free positions of tasks and milestones on the Board. Never changes the items themselves. */
@@ -44,6 +44,22 @@ export class BoardLayoutService {
       const task = this.taskService.create(input);
       this.layout.upsert({ kind: 'task', id: task.id, x: point.x, y: point.y });
       return task;
+    });
+  }
+
+  /** Every saved arrow shape. One whose milestone is no longer the task's milestone does not apply. */
+  listArrows(): BoardArrow[] {
+    return this.layout.listArrows();
+  }
+
+  /** Saves the shape of a task's arrow; no points = back to the automatic curve. Ignored if that link is gone. */
+  setArrow({ taskId, milestoneId, points }: BoardArrow): void {
+    if (!Array.isArray(points)) throw new ValidationError('points must be a list');
+    for (const p of points as readonly BoardPoint[]) this.checkPoint(p);
+    this.rt.tx.run(() => {
+      if (this.tasks.get(taskId)?.milestoneId !== milestoneId || !this.milestones.get(milestoneId)) return;
+      if (points.length) this.layout.upsertArrow({ taskId, milestoneId, points: points.map(({ x, y }) => ({ x, y })) });
+      else this.layout.deleteArrow(taskId);
     });
   }
 

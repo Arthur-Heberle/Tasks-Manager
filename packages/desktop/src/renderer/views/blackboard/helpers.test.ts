@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardPosition } from '../../../shared/api.js';
-import { chalkArrow, edgePoint } from './arrow.js';
+import { chalkArrow, edgePoint, nearestCurve, toBoard, toRelative } from './arrow.js';
 import { CELL, overlaps, placeMissing } from './placement.js';
 
 const task = (id: string, milestoneId: string | null = null) => ({ id, milestoneId });
@@ -64,9 +64,47 @@ describe('chalkArrow', () => {
     expect(Math.hypot(Math.max(600 - x1!, 0), Math.max(300 - y1!, 0))).toBeLessThan(10);
   });
 
+  it('passes through its points, in order, and joins them smoothly', () => {
+    const points = [{ x: 300, y: -150 }, { x: 500, y: 100 }, { x: 420, y: 260 }];
+    const { curves, line } = chalkArrow(from, to, 'one', points);
+    expect(curves).toHaveLength(4);
+    points.forEach((p, i) => {
+      const [before, after] = [curves[i]!, curves[i + 1]!];
+      expect(before[3]).toEqual(p);
+      expect(after[0]).toEqual(p);
+      const angle = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.atan2(b.y - a.y, b.x - a.x);
+      expect(angle(before[2], p)).toBeCloseTo(angle(p, after[1]));
+    });
+    expect(line.match(/C/g)).toHaveLength(4);
+  });
+
+  it('a new point goes between the right neighbours', () => {
+    const points = [{ x: 300, y: -150 }, { x: 500, y: 100 }];
+    const { curves } = chalkArrow(from, to, 'one', points);
+    expect(nearestCurve(curves, { x: 230, y: -60 })).toBe(0);
+    expect(nearestCurve(curves, { x: 420, y: -30 })).toBe(1);
+    expect(nearestCurve(curves, { x: 590, y: 230 })).toBe(2);
+  });
+
+  it('a shape stretches and turns with its items', () => {
+    const p = { x: 200, y: 400 };
+    const relative = toRelative(from, to, p);
+    const back = toBoard(from, to, relative);
+    expect(back.x).toBeCloseTo(p.x);
+    expect(back.y).toBeCloseTo(p.y);
+    const box = (x: number, y: number) => ({ x, y, width: 0, height: 0 });
+    const side = toRelative(box(0, 0), box(400, 0), { x: 200, y: 100 });
+    expect(toBoard(box(0, 0), box(800, 0), side)).toEqual({ x: 400, y: 200 });
+    const turned = toBoard(box(0, 0), box(0, 400), side);
+    expect(turned.x).toBeCloseTo(-100);
+    expect(turned.y).toBeCloseTo(200);
+  });
+
   it('never yields NaN when the boxes are on top of each other', () => {
     const { line, head } = chalkArrow(from, from, 'x');
     expect(line + head).not.toMatch(/NaN|Infinity/);
+    const bent = chalkArrow(from, from, 'x', [toBoard(from, from, { x: 0, y: 0 }), { x: 120, y: 50 }]);
+    expect(bent.line + bent.head).not.toMatch(/NaN|Infinity/);
     expect(edgePoint(from, { x: 120, y: 50 })).toEqual({ x: 120, y: 100 });
   });
 });

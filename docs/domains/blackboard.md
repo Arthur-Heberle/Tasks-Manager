@@ -14,9 +14,13 @@ called Board before 1.8.0 and keeps the id `board`, so a saved `lastView` still 
   and dragging one selected item moves them all. The Delete key does nothing here.
 - **Open**: click a card for the detail drawer, a milestone for its dialog. "New milestone" creates one.
 - **Arrows**: drag the chalk dot under a card onto a milestone to link (replaces the old link; the milestone follow rule
-  in [milestones](milestones.md) applies). Click an arrow to unlink, with Undo.
-- **Canvas**: endless. Drag empty space, wheel or two fingers to pan; Ctrl + wheel, pinch or − / % / + to zoom
-  (25%–200%); "Show all" fits everything. Saved in `settings.blackboardViewport`. The first open fits everything.
+  in [milestones](milestones.md) applies).
+- **Shaping arrows** (1.9.0): drag an arrow anywhere to bend it there; each drag on the line adds a point, dragging a
+  point's dot moves it, double-clicking the dot removes it. Without points the arrow has its automatic curve. Clicking an
+  arrow selects it: it shows its dots and a × that unlinks, with Undo (which also brings the shape back). Esc or a click
+  elsewhere deselects. The shape stretches and turns with the two items; the ends attach to their edges by themselves.
+  Linking to another milestone starts with the automatic curve.
+- **Canvas**: endless. Drag empty space to pan; wheel, pinch or − / % / + to zoom at the pointer (25%–200%); "Show all" fits everything. Saved in `settings.blackboardViewport`. The first open fits everything.
 - **Filter**: its own chips (`settings.blackboardCategoryFilter`) plus the header search, for tasks and milestones. A
   milestone stays visible while a visible task links to it, so no visible task loses its arrow.
 - **Items without a position** (first open, or created elsewhere, e.g. by Claude) get one and it is saved. First open:
@@ -28,8 +32,10 @@ called Board before 1.8.0 and keeps the id `board`, so a saved `lastView` still 
 ## Implementation (`renderer/views/blackboard/`)
 - Canvas: [React Flow](https://reactflow.dev) (`@xyflow/react` 13, MIT, bundled). Its credit link stays visible.
 - `BlackboardView.tsx` (data ↔ canvas), `nodes.tsx` (task, milestone, blank card), `ChalkArrow.tsx`.
-- Pure helpers: `placement.ts` (automatic positions) and `arrow.ts` (arrow curve; the bend comes from the task id, so it is
-  stable).
+- Pure helpers: `placement.ts` (automatic positions) and `arrow.ts` (arrow curves; the automatic bend comes from the task
+  id, so it is stable).
+- The canvas lifts a selected item and its arrows (z-index 1000 and up): the dots and the × must stay above that, or the
+  line covers its own dots.
 - A move shows at once and stays "pending" until the refreshed data arrives; a refresh during a drag never moves the
   dragged card.
 - Panning sends no browser scroll event, so the view dispatches one: the notes flyout uses it to follow its card.

@@ -27,7 +27,7 @@ At most one category has `is_default = 1` (the permanent **Tasks** category, see
 - `createRepositories(db) → { tasks, categories, notes, reminders }`
 - `getDataVersion(db) → number`
 - `backupIfNeeded(db, backupDir, keep = 7) → string | null` (path of the new backup, if made)
-- `exportJson(db) → object` (all categories, tasks incl. archived, notes, subtasks, milestones, board positions)
+- `exportJson(db) → object` (all categories, tasks incl. archived, notes, subtasks, milestones, board positions, board arrows)
 
 ## Depends on
 - domain repository interfaces
@@ -54,6 +54,7 @@ At most one category has `is_default = 1` (the permanent **Tasks** category, see
   (`ON DELETE SET NULL`). Subtasks cascade when their task is purged.
 - `004-board-positions`: adds `board_positions` (see [board-layout](board-layout.md)). Rows cascade with their task or
   milestone.
+- `005-board-arrows`: adds `board_arrows`, the hand-made shapes of the Board's arrows. Rows cascade too.
 
 ## Decisions
 - Daily automatic backups (keep 7) and a JSON export (no import).

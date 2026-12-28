@@ -4,6 +4,7 @@
  * which must never load core's runtime (it pulls in better-sqlite3).
  */
 import type {
+  BoardArrow,
   BoardPoint,
   BoardPosition,
   Category,
@@ -28,7 +29,7 @@ import type {
 } from '@taskboard/core';
 import { DEFAULT_HOTKEY } from './hotkey.js';
 
-export type { BoardPoint, BoardPosition };
+export type { BoardArrow, BoardPoint, BoardPosition };
 export type { Category, Milestone, Note, NoteAuthor, Priority, SortRule, Subtask, SubtaskCount, Task, TaskStatus };
 
 /** Everything a view needs in one round trip. */
@@ -47,6 +48,8 @@ export interface Snapshot {
   milestones: Milestone[];
   /** Where tasks (archived included) and milestones sit on the Board. Items never placed are absent. */
   positions: BoardPosition[];
+  /** Hand-made shapes of the Board's arrows. Arrows with the automatic curve are absent. */
+  arrows: BoardArrow[];
 }
 
 export const THEMES = ['system', 'light', 'dark'] as const;
@@ -196,6 +199,8 @@ export interface ApiMethods {
 
   /** Saves where items sit on the Board. Items that no longer exist are ignored. */
   'layout.set': (positions: BoardPosition[]) => void;
+  /** Saves the shape of a task's arrow (no points: automatic curve). Ignored when that link no longer exists. */
+  'layout.setArrow': (arrow: BoardArrow) => void;
   /** Creates a task at a spot on the Board, in one step. Same default due date rule as `tasks.create`. */
   'layout.createTaskAt': (input: CreateTaskInput, point: BoardPoint) => Task;
 
@@ -284,6 +289,7 @@ export const MUTATING_METHODS: ReadonlySet<ApiMethod> = new Set<ApiMethod>([
   'milestones.update',
   'milestones.delete',
   'layout.set',
+  'layout.setArrow',
   'layout.createTaskAt',
   'categories.create',
   'categories.update',

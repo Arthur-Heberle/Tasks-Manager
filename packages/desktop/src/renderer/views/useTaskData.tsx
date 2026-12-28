@@ -41,6 +41,8 @@ export interface TaskActions {
 
   /** Saves where items sit on the Board. */
   setPositions(...a: Args<Api['layout']['set']>): Promise<boolean>;
+  /** Saves the shape of an arrow on the Board. */
+  setArrow(...a: Args<Api['layout']['setArrow']>): Promise<boolean>;
   /** Creates a task at a spot on the Board. */
   createTaskAt(...a: Args<Api['layout']['createTaskAt']>): Promise<Task | undefined>;
 
@@ -82,6 +84,7 @@ const EMPTY: Snapshot = {
   subtaskCounts: {},
   milestones: [],
   positions: [],
+  arrows: [],
 };
 
 const TaskDataContext = createContext<TaskData | null>(null);
@@ -191,6 +194,7 @@ export function TaskDataProvider({ api, onError, children }: TaskDataProviderPro
       deleteMilestone: (id) => ok(() => api.milestones.delete(id)),
 
       setPositions: (positions) => ok(() => api.layout.set(positions)),
+      setArrow: (arrow) => ok(() => api.layout.setArrow(arrow)),
       createTaskAt: (input, point) => run(() => api.layout.createTaskAt(input, point)),
 
       createCategory: (input) => run(() => api.categories.create(input)),

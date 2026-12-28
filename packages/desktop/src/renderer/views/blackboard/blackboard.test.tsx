@@ -47,6 +47,7 @@ const milestone = (title: string, categoryId?: string) =>
   fake.board.milestones.create({ title, date: '2027-02-01T12:00:00Z', categoryId });
 const card = (title: string) => screen.findByRole('article', { name: title });
 const arrows = () => screen.queryAllByTestId('arrow');
+const hit = (task: string) => screen.getByLabelText(new RegExp(`^Arrow from “${task}”`)).querySelector('.bb-arrow__hit')!;
 const pane = () => document.querySelector('.react-flow__pane')!;
 
 describe('Board (blackboard)', () => {
@@ -112,19 +113,52 @@ describe('Board (blackboard)', () => {
     expect(fake.board.tasks.list()).toHaveLength(1);
   });
 
-  it('draws one arrow per linked task; clicking it unlinks, Undo links again', async () => {
+  it('draws one arrow per linked task; click then × unlinks, Undo links again', async () => {
     const m = milestone('Launch');
     const a = fake.board.tasks.create({ title: 'A', milestoneId: m.id });
     fake.board.tasks.create({ title: 'B', milestoneId: m.id });
     fake.board.tasks.create({ title: 'Loose' });
     render(<App api={fake.api} />);
     await waitFor(() => expect(arrows()).toHaveLength(2));
-    fireEvent.click(screen.getByLabelText('Unlink “A” from “Launch”'));
+    fireEvent.click(hit('A'));
+    expect(fake.board.tasks.get(a.id)!.milestoneId).toBe(m.id);
+    fireEvent.click(await screen.findByRole('button', { name: 'Unlink “A” from “Launch”' }));
     await waitFor(() => expect(fake.board.tasks.get(a.id)!.milestoneId).toBeNull());
     await waitFor(() => expect(arrows()).toHaveLength(1));
     await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(fake.board.tasks.get(a.id)!.milestoneId).toBe(m.id));
     await waitFor(() => expect(arrows()).toHaveLength(2));
+  });
+
+  it('dragging an arrow bends it, dragging again adds a bend, double-clicking a dot removes one; all saved', async () => {
+    await fake.api.app.setSettings({ blackboardViewport: { x: 0, y: 0, zoom: 1 } });
+    const m = milestone('Launch');
+    const a = fake.board.tasks.create({ title: 'A', milestoneId: m.id });
+    fake.board.boardLayout.set([
+      { kind: 'task', id: a.id, x: 0, y: 0 },
+      { kind: 'milestone', id: m.id, x: 800, y: 0 },
+    ]);
+    render(<App api={fake.api} />);
+    await waitFor(() => expect(arrows()).toHaveLength(1));
+    const dragLine = (x: number, y: number, toX: number, toY: number) => {
+      fireEvent.pointerDown(hit('A'), { button: 0, clientX: x, clientY: y });
+      fireEvent.pointerMove(hit('A'), { clientX: toX, clientY: toY });
+      fireEvent.pointerUp(hit('A'), { clientX: toX, clientY: toY });
+    };
+    const saved = () => fake.board.boardLayout.listArrows()[0]?.points ?? [];
+
+    dragLine(500, 50, 501, 51); // a shaky click is not a drag
+    expect(screen.queryByRole('button', { name: 'Bend 1' })).toBeNull();
+    dragLine(500, 50, 520, 250);
+    await waitFor(() => expect(saved()).toEqual([{ x: 0, y: 0.25 }]));
+    expect(fake.board.tasks.get(a.id)!.milestoneId).toBe(m.id);
+    dragLine(700, 180, 720, -110);
+    await waitFor(() => expect(saved()).toEqual([{ x: 0, y: 0.25 }, { x: 0.25, y: -0.2 }]));
+
+    fireEvent.doubleClick(screen.getByRole('button', { name: 'Bend 1', hidden: true }));
+    await waitFor(() => expect(saved()).toEqual([{ x: 0.25, y: -0.2 }]));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Bend 1', hidden: true })).toBeNull();
   });
 
   it('has its own saved filter; a milestone stays while a visible task links to it', async () => {

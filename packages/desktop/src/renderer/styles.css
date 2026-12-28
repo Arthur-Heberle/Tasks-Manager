@@ -2604,12 +2604,64 @@ button {
   stroke: transparent;
   stroke-width: 18;
   pointer-events: stroke;
+  cursor: grab;
+  touch-action: none;
+}
+
+.bb-arrow__hit:active {
+  cursor: grabbing;
+}
+
+.bb-arrow:not(.bb-arrow--drawing):hover .bb-arrow__line,
+.bb-arrow.is-selected .bb-arrow__line {
+  stroke: #ffffff;
+  stroke-width: 3.2;
+  opacity: 1;
+}
+
+.bb-dot,
+.bb-unlink {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* Above the arrows and cards of a selected item, which the canvas lifts to 1000 and up. */
+  z-index: 5000;
+  transform-origin: 0 0;
+  padding: 0;
+  border-radius: 50%;
+  pointer-events: all;
+}
+
+.bb-dot {
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--bb-slate);
+  background: var(--bb-chalk);
+  box-shadow: 0 0 0 1.5px var(--bb-chalk);
+  cursor: grab;
+  touch-action: none;
+}
+
+.bb-dot:active {
+  cursor: grabbing;
+}
+
+.bb-unlink {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid #ffb3a8;
+  background: var(--bb-slate);
+  color: #ffb3a8;
+  font: 600 16px/1 system-ui, sans-serif;
   cursor: pointer;
 }
 
-.bb-arrow:not(.bb-arrow--drawing):hover .bb-arrow__line {
-  stroke: #ffb3a8;
-  stroke-dasharray: 7 7;
+.bb-unlink:hover,
+.bb-unlink:focus-visible {
+  background: #ffb3a8;
+  color: var(--bb-slate);
 }
 
 /* ---------- popover, modal, toasts ---------- */

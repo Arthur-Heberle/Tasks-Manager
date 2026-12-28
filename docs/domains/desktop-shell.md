@@ -71,6 +71,7 @@ Typed in `packages/desktop/src/shared/api.ts`.
 - Board (1.8.0): `layout.set(positions)` and `layout.createTaskAt(input, { x, y })` (same default due date rule as
   `tasks.create`) mirror [board-layout](board-layout.md); `data.snapshot()` also returns `positions`. Settings keys:
   `blackboardCategoryFilter` and `blackboardViewport` (`{ x, y, zoom }`, zoom 0.25–2, or `null` before the first open).
+- Board arrows (1.9.0): `layout.setArrow({ taskId, milestoneId, points })`; `data.snapshot()` also returns `arrows`.
 - Transport: the preload exposes a raw `window.taskboard.call(method, args)` that resolves to
   `{ ok, value | error }`, and the renderer wraps it into `window.api`. Failed calls reject with an
   `ApiError` that keeps the domain error's `name` and `code` (contextBridge would drop them).
@@ -105,7 +106,8 @@ in main on startup, then every hour, and whenever settings change. It only runs 
 - MCP server: built on its own by `electron.vite.mcp.config.ts` (`build` / `dist` run both electron-vite configs)
   into `out/mcp` (`mcp.mjs` + its own `node_modules/better-sqlite3` with one prebuild). It is kept out of the asar
   (`!out/mcp/**`, repeated in `win.files` / `linux.files`, which otherwise bring back the default patterns) and shipped
-  as `extraResources` → `resources/mcp/`. Run as `ELECTRON_RUN_AS_NODE=1 TaskBoard.exe …\resources\mcp\mcp.mjs`.
+  as `extraResources` → `resources/mcp/`. Its `node_modules` needs its own `extraResources` entry: electron-builder drops
+  one at the root of a copied folder without a warning (1.8.0 shipped without it and its server crashed on start). Run as `ELECTRON_RUN_AS_NODE=1 TaskBoard.exe …\resources\mcp\mcp.mjs`.
   It must never load anything from `app.asar`: a running server would lock it and Windows updates would fail
   (see [mcp](mcp.md)). `npm run check:mcp` verifies it on the packaged build.
 - Second main entry, `out/main/mcp.js` (`src/main/mcp-legacy.ts`): the MCP path up to 1.5.0, now a stub that prints

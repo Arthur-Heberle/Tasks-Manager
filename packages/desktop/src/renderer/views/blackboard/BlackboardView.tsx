@@ -14,6 +14,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent,
 import {
   BLACKBOARD_ZOOM_MAX,
   BLACKBOARD_ZOOM_MIN,
+  type BoardArrow,
   type BoardPoint,
   type BoardPosition,
   type Milestone,
@@ -55,7 +56,7 @@ export function BlackboardView() {
 }
 
 function Blackboard() {
-  const { tasks, milestones, categories, positions, actions } = useTaskData();
+  const { tasks, milestones, categories, positions, arrows, actions } = useTaskData();
   const { filters: shared } = useViewState();
   const { settings, update } = useSettings();
   const showToast = useToast();
@@ -185,32 +186,69 @@ function Blackboard() {
     );
 
   // ---- arrows ----
+  const [selectedArrow, setSelectedArrow] = useState<string | null>(null);
+  useEffect(() => {
+    if (!selectedArrow) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setSelectedArrow(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedArrow]);
+
+  // Shapes still being saved, by task id.
+  const [pendingShapes, setPendingShapes] = useState<ReadonlyMap<string, BoardArrow>>(new Map());
+  const shapes = useMemo(
+    () => new Map([...arrows.map((x) => [x.taskId, x] as const), ...pendingShapes]),
+    [arrows, pendingShapes],
+  );
+  const saveShape = async (arrow: BoardArrow) => {
+    setPendingShapes((prev) => new Map(prev).set(arrow.taskId, arrow));
+    await actions.setArrow(arrow);
+    setPendingShapes((prev) => {
+      if (prev.get(arrow.taskId) !== arrow) return prev; // a newer drag is still being saved
+      const next = new Map(prev);
+      next.delete(arrow.taskId);
+      return next;
+    });
+  };
+
   const edges = useMemo<ArrowEdge[]>(() => {
     const titles = new Map(shownMilestones.map((m) => [m.id, m.title]));
     return shownTasks.flatMap((task) => {
-      const title = task.milestoneId ? titles.get(task.milestoneId) : undefined;
-      if (title === undefined) return [];
+      const { id: taskId, milestoneId } = task;
+      const title = milestoneId ? titles.get(milestoneId) : undefined;
+      if (!milestoneId || title === undefined) return [];
+      const shape = shapes.get(taskId);
       return [
         {
-          id: `link:${task.id}`,
+          id: `link:${taskId}`,
           type: 'chalk' as const,
-          source: nodeId('task', task.id),
-          target: nodeId('milestone', task.milestoneId!),
-          data: { label: t.blackboard.unlink(task.title, title) },
+          source: nodeId('task', taskId),
+          target: nodeId('milestone', milestoneId),
+          selectable: false, // it has its own selection: the dots
+          data: {
+            label: t.blackboard.arrow(task.title, title),
+            unlinkLabel: t.blackboard.unlink(task.title, title),
+            // A shape made for another milestone does not apply.
+            points: shape?.milestoneId === milestoneId ? shape.points : [],
+            selected: selectedArrow === taskId,
+            onSelect: () => setSelectedArrow(taskId),
+            onShape: (points) => void saveShape({ taskId, milestoneId, points }),
+            onUnlink: () => void unlink(taskId),
+          },
         },
       ];
     });
-  }, [shownTasks, shownMilestones]);
+  }, [shownTasks, shownMilestones, shapes, selectedArrow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const link = ({ source, target }: Connection) => {
     const task = tasks.find((x) => x.id === itemId(source));
     const milestoneId = itemId(target);
     if (task && task.milestoneId !== milestoneId) void actions.updateTask(task.id, { milestoneId });
   };
-  const unlink = async (edge: ArrowEdge) => {
-    const task = tasks.find((x) => x.id === itemId(edge.source));
-    if (!task?.milestoneId) return;
-    const { id, milestoneId } = task;
+  const unlink = async (id: string) => {
+    const milestoneId = tasks.find((x) => x.id === id)?.milestoneId;
+    if (!milestoneId) return;
+    setSelectedArrow(null);
     if (await actions.updateTask(id, { milestoneId: null })) {
       showToast({
         message: t.blackboard.unlinked,
@@ -250,6 +288,7 @@ function Blackboard() {
     const target = e.target as Element;
     if (!target.closest('.react-flow__pane')) return;
     if (target.closest('.react-flow__node, .react-flow__edge, .react-flow__nodesselection, .react-flow__panel')) return;
+    if (target.closest('.bb-dot, .bb-unlink')) return;
     setDraft(centered(flow.screenToFlowPosition({ x: e.clientX, y: e.clientY })));
   };
 
@@ -278,15 +317,17 @@ function Blackboard() {
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}
+          onNodeDragStart={() => setSelectedArrow(null)}
           onNodeDragStop={(_e, _node, moved) => saveMoved(moved)}
           onSelectionDragStop={(_e, moved) => saveMoved(moved)}
+          onPaneClick={() => setSelectedArrow(null)}
           onNodeClick={(e, node) => {
+            setSelectedArrow(null);
             if (node.type === 'milestone' && !isSelectClick(e)) setDialog({ milestone: node.data.milestone });
           }}
           onConnect={link}
           isValidConnection={isTaskToMilestone}
           connectionLineComponent={DrawingArrow}
-          onEdgeClick={(_e, edge) => void unlink(edge)}
           defaultViewport={settings.blackboardViewport ?? { x: 0, y: 0, zoom: 1 }}
           onMoveEnd={(_e, viewport) => {
             unsaved.current = viewport;
@@ -296,8 +337,7 @@ function Blackboard() {
           minZoom={BLACKBOARD_ZOOM_MIN}
           maxZoom={BLACKBOARD_ZOOM_MAX}
           selectionMode={SelectionMode.Partial}
-          panOnScroll
-          zoomOnScroll={false}
+          // The wheel zooms (React Flow's default); dragging empty space pans.
           zoomOnDoubleClick={false}
           // Space toggles a focused card, cards take focus themselves, and Delete must not remove anything.
           panActivationKeyCode={null}

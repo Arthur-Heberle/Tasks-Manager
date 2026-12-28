@@ -575,6 +575,45 @@ export function boardLayoutSuite(label: string, make: (now: () => Date) => Servi
       expect(() => s.boardLayout.createTaskAt({ title: ' ' }, { x: 0, y: 0 })).toThrow(/title/);
       expect(s.tasks.list()).toHaveLength(1);
     });
+
+    it('saves, replaces and resets the shape of an arrow, without touching updatedAt', () => {
+      const m = s.milestones.create({ title: 'M', date: '2026-02-01T00:00:00Z' });
+      const t = s.tasks.create({ title: 'x', milestoneId: m.id });
+      const arrow = { taskId: t.id, milestoneId: m.id };
+      s.boardLayout.setArrow({ ...arrow, points: [{ x: 0.1, y: -0.5 }, { x: 0.3, y: 1 }] });
+      s.boardLayout.setArrow({ ...arrow, points: [{ x: 0.2, y: 0.25 }] });
+      expect(s.boardLayout.listArrows()).toEqual([{ ...arrow, points: [{ x: 0.2, y: 0.25 }] }]);
+      expect(s.tasks.get(t.id)!.updatedAt).toBe(t.updatedAt);
+      s.boardLayout.setArrow({ ...arrow, points: [] });
+      expect(s.boardLayout.listArrows()).toEqual([]);
+    });
+
+    it('ignores the shape of an arrow that does not exist and rejects bad points', () => {
+      const m = s.milestones.create({ title: 'M', date: '2026-02-01T00:00:00Z' });
+      const t = s.tasks.create({ title: 'x' });
+      const points = [{ x: 0, y: 1 }];
+      s.boardLayout.setArrow({ taskId: t.id, milestoneId: m.id, points });
+      s.boardLayout.setArrow({ taskId: 'gone', milestoneId: m.id, points });
+      s.tasks.update(t.id, { milestoneId: m.id });
+      expect(() => s.boardLayout.setArrow({ taskId: t.id, milestoneId: m.id, points: [{ x: NaN, y: 0 }] })).toThrow(/finite/);
+      expect(() => s.boardLayout.setArrow({ taskId: t.id, milestoneId: m.id, points: 'no' as never })).toThrow(/list/);
+      expect(s.boardLayout.listArrows()).toEqual([]);
+    });
+
+    it('an arrow shape goes away with its task or its milestone', () => {
+      const ms = ['A', 'B'].map((title) => s.milestones.create({ title, date: '2026-02-01T00:00:00Z' }));
+      const [a, b] = ms.map((m) => {
+        const t = s.tasks.create({ title: m.title, milestoneId: m.id });
+        s.boardLayout.setArrow({ taskId: t.id, milestoneId: m.id, points: [{ x: 0, y: 1 }] });
+        return t;
+      });
+      s.tasks.delete(a!.id);
+      expect(s.boardLayout.listArrows()).toHaveLength(2);
+      s.tasks.purge(a!.id);
+      expect(s.boardLayout.listArrows().map((x) => x.taskId)).toEqual([b!.id]);
+      s.milestones.delete(ms[1]!.id);
+      expect(s.boardLayout.listArrows()).toEqual([]);
+    });
   });
 }
 
