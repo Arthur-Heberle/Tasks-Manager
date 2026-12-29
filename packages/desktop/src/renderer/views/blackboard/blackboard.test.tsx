@@ -214,6 +214,86 @@ describe('Board (blackboard)', () => {
     expect(await screen.findByRole('dialog', { name: 'Edit milestone' })).toBeInTheDocument();
   });
 
+  const pressDelete = () => fireEvent.keyDown(window, { key: 'Delete' });
+  // The canvas follows the Ctrl key itself, not the click's ctrlKey.
+  const select = (el: HTMLElement) => {
+    fireEvent.keyDown(document, { key: 'Control' });
+    fireEvent.click(el, { ctrlKey: true });
+    fireEvent.keyUp(document, { key: 'Control' });
+  };
+  const marker = (title: string) => screen.getByRole('button', { name: new RegExp(`^Milestone “${title}”`) });
+
+  it('Delete archives the selected tasks; Undo brings them back to their spot', async () => {
+    const [a, b] = ['A', 'B', 'C'].map((title) => fake.board.tasks.create({ title }));
+    fake.board.boardLayout.set([{ kind: 'task', id: a!.id, x: 700, y: 40 }]);
+    render(<App api={fake.api} />);
+    select(await card('A'));
+    select(await card('B'));
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Delete' }); // typing somewhere else
+    expect(fake.board.tasks.list()).toHaveLength(3);
+    pressDelete();
+    await waitFor(() => expect(fake.board.tasks.list().map((x) => x.title)).toEqual(['C']));
+    expect(await screen.findByText('2 tasks archived')).toBeInTheDocument();
+    expect(fake.board.tasks.get(b!.id)!.archivedAt).not.toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await card('A');
+    await card('B');
+    expect(fake.board.boardLayout.list()).toContainEqual({ kind: 'task', id: a!.id, x: 700, y: 40 });
+  });
+
+  it('Delete asks once before deleting milestones; Cancel keeps everything', async () => {
+    const m = milestone('Launch');
+    const kept = fake.board.tasks.create({ title: 'Linked', milestoneId: m.id });
+    fake.board.tasks.create({ title: 'Selected' });
+    render(<App api={fake.api} />);
+    select(await card('Selected'));
+    select(marker('Launch'));
+    pressDelete();
+    const cancel = await screen.findByRole('button', { name: 'Cancel' });
+    pressDelete(); // nothing while it asks
+    await userEvent.click(cancel);
+    expect(fake.board.milestones.list()).toHaveLength(1);
+    expect(fake.board.tasks.list()).toHaveLength(2);
+    pressDelete();
+    expect(await screen.findByText('Delete the selected milestone? Its tasks stay.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(fake.board.tasks.list().map((x) => x.title)).toEqual(['Linked']));
+    expect(fake.board.milestones.list()).toEqual([]);
+    expect(fake.board.tasks.get(kept.id)!.milestoneId).toBeNull();
+  });
+
+  it('Esc, or selecting an arrow, clears the selection, so Delete removes nothing', async () => {
+    const m = milestone('Launch');
+    fake.board.tasks.create({ title: 'A', milestoneId: m.id });
+    render(<App api={fake.api} />);
+    const selected = () => document.querySelectorAll('.bb-task.is-selected').length;
+    select(await card('A'));
+    await waitFor(() => expect(selected()).toBe(1));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(selected()).toBe(0));
+    select(await card('A'));
+    await waitFor(() => expect(selected()).toBe(1));
+    await waitFor(() => expect(arrows()).toHaveLength(1));
+    fireEvent.click(hit('A'));
+    await waitFor(() => expect(selected()).toBe(0));
+    pressDelete();
+    expect(fake.board.tasks.list()).toHaveLength(1);
+    expect(fake.board.milestones.list()).toHaveLength(1);
+  });
+
+  it('a milestone shows as done once all its tasks are, and goes back when one is reopened', async () => {
+    const m = milestone('Launch');
+    const a = fake.board.tasks.create({ title: 'A', milestoneId: m.id });
+    fake.board.tasks.complete(fake.board.tasks.create({ title: 'B', milestoneId: m.id }).id);
+    render(<App api={fake.api} />);
+    await card('A');
+    expect(marker('Launch')).not.toHaveAccessibleName(/done$/);
+    fireEvent.click(within(await card('A')).getByRole('checkbox'));
+    await waitFor(() => expect(marker('Launch')).toHaveAccessibleName(/, done$/));
+    act(() => void fake.external((x) => x.tasks.uncomplete(a.id)));
+    await waitFor(() => expect(marker('Launch')).not.toHaveAccessibleName(/done$/));
+  });
+
   it('a task made by Claude appears live, gets a spot, and moves nothing else', async () => {
     fake.board.tasks.create({ title: 'Mine' });
     render(<App api={fake.api} />);

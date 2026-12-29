@@ -17,7 +17,7 @@ while the desktop app is closed.
   planned **dashboards (views)**. The UI is built so new dashboards can be added easily.
 - **Board**: a literal blackboard where every task and milestone floats where you drag it (endless, pan and zoom), with
   a chalk arrow from each task to its milestone. Double-click adds a task; drag a card's dot to a milestone to link, drag an
-  arrow to bend it (as many bends as you like), click it for its dots and an Unlink button; the wheel zooms; Ctrl+click or Shift+drag to move several. Its own saved category filter. Positions are in the DB.
+  arrow to bend it (as many bends as you like), click it for its dots and an Unlink button; the wheel zooms; Ctrl+click or Shift+drag to select several, then drag to move them or press Delete to remove them (tasks are archived with Undo; milestones ask first). Its own saved category filter. Positions are in the DB.
   (Code id `blackboard`; the Kanban keeps the id `board`.)
 - **Roadmap**: another dashboard. Dated tasks and milestones on a calendar line (ticks per day / week / month,
   always shown, up to 1 year ahead), **vertical or horizontal** (switch, remembered). Cards alternate sides with their date on the other side; milestones are
@@ -60,6 +60,7 @@ while the desktop app is closed.
   desktop (behind your windows, like part of the wallpaper; default) or always on top.
 - **Milestones**: dated markers (title, date, category, markdown description) that tasks link to (one per task).
   A milestone moves later when a linked task's due date passes it; moving a milestone never moves its tasks.
+  It shows as done (check mark, struck through) on its own when all its linked tasks are done.
 - **Claude Code integration**: an MCP server that lets Claude list, create, update, move,
   complete, annotate and delete tasks, and manage subtasks and milestones. Reading is free. Every change needs the user's approval.
 

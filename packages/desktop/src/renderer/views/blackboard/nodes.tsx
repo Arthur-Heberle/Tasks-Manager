@@ -45,18 +45,20 @@ export function TaskNode({ data: { task }, selected }: NodeProps<TaskNodeType>) 
 
 /** A milestone in chalk handwriting. While a link is being drawn the whole thing is the drop target. */
 export function MilestoneNode({ data: { milestone }, selected }: NodeProps<MilestoneNodeType>) {
-  const { categoryById, tasks } = useTaskData();
+  const { categoryById, tasks, doneMilestones } = useTaskData();
+  const done = doneMilestones.has(milestone.id);
   const linking = useConnection((c) => c.inProgress);
   const date = fullDate(new Date(milestone.date), 'en');
   const linked = tasks.filter((x) => x.milestoneId === milestone.id).length;
   return (
     <div
-      className={`bb-milestone${selected ? ' is-selected' : ''}${linking ? ' is-target' : ''}`}
+      className={`bb-milestone${done ? ' is-done' : ''}${selected ? ' is-selected' : ''}${linking ? ' is-target' : ''}`}
       style={{ ['--cat' as string]: categoryById.get(milestone.categoryId)?.color ?? 'var(--bb-chalk)' }}
     >
-      <button type="button" className="bb-milestone__body" aria-label={t.roadmap.milestoneLabel(milestone.title, date)}>
+      <button type="button" className="bb-milestone__body" aria-label={t.roadmap.milestoneLabel(milestone.title, date, done)}>
         <span className="bb-milestone__title">
-          <Icon name="diamond" size={16} /> {milestone.title}
+          <Icon name={done ? 'check' : 'diamond'} size={16} />{' '}
+          <span className="bb-milestone__name">{milestone.title}</span>
         </span>
         <span className="bb-milestone__meta">
           {date}

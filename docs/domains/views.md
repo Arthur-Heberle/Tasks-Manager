@@ -71,6 +71,7 @@ actions), which was agreed with the user and added to the domains + IPC contract
   so it stands out), with title, date + "In 6 days" and linked-task count. Task cards alternate sides among
   themselves; milestones take no side. Small window: the marker starts at the line on the left.
   Click the marker to edit (title, date, category, description, delete). "New milestone" creates one.
+  When all its linked tasks are done it shows a check mark and a struck-through title, also on the tasks' chips.
 - **Linked-tasks panel** (`roadmap/MilestonePanel.tsx`): the arrow on a milestone (or a task's milestone
   chip) opens a panel on the right, where the task drawer goes (only one of the two is open at a time):
   milestone title, date, category, and **every** linked task (status, title, due date), by due date with

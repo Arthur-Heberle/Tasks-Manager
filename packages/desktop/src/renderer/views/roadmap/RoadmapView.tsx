@@ -109,7 +109,8 @@ function summaryOf(description: string | null): string {
  * category filter is saved.
  */
 export function RoadmapView() {
-  const { tasks, milestones, categories, categoryById, subtaskCounts, noteCounts, version, actions } = useTaskData();
+  const { tasks, milestones, categories, categoryById, doneMilestones, subtaskCounts, noteCounts, version, actions } =
+    useTaskData();
   const { filters: shared, openTaskId, openTask, closeTask } = useViewState();
   const { settings, update } = useSettings();
   const showToast = useToast();
@@ -691,6 +692,7 @@ export function RoadmapView() {
             dragging={dragging}
             flash={flashKey === item.key}
             panelOpen={milestonePanel === item.milestone.id}
+            done={doneMilestones.has(item.milestone.id)}
             style={view.style}
             onClick={click(item)}
             onOpenLinked={() =>
@@ -712,6 +714,7 @@ export function RoadmapView() {
           date={view.date}
           category={categoryById.get(item.task.categoryId)}
           milestone={milestone}
+          milestoneDone={milestone !== undefined && doneMilestones.has(milestone.id)}
           milestoneColor={milestone ? categoryById.get(milestone.categoryId)?.color : undefined}
           flash={flashKey === item.key}
           onOpenMilestone={() => milestone && openMilestonePanel(milestone.id, true)}
@@ -880,6 +883,7 @@ export function RoadmapView() {
           category={categoryById.get(panelMilestone.categoryId)}
           linked={linkedByMilestone.get(panelMilestone.id) ?? []}
           isOnLine={(task) => visibleKeys.has(taskKey(task.id))}
+          done={doneMilestones.has(panelMilestone.id)}
           onGoTo={goToTask}
           onEdit={() => setDialog({ milestone: panelMilestone })}
           onClose={() => setMilestonePanel(null)}
@@ -916,6 +920,7 @@ function MilestoneRow({
   dragging,
   flash,
   panelOpen,
+  done,
   style,
   onClick,
   onOpenLinked,
@@ -929,13 +934,15 @@ function MilestoneRow({
   dragging: boolean;
   flash: boolean;
   panelOpen: boolean;
+  /** All its linked tasks are done. */
+  done: boolean;
   style: CSSProperties | undefined;
   onClick: (e: MouseEvent) => void;
   onOpenLinked: () => void;
 }) {
   const { setNodeRef, listeners, attributes } = useDraggable({ id: item.key });
   const color = category?.color ?? 'var(--muted)';
-  const label = t.roadmap.milestoneLabel(item.title, fullDate(item.date));
+  const label = t.roadmap.milestoneLabel(item.title, fullDate(item.date), done);
   return (
     <li
       className={`rm-row rm-row--milestone${dragging ? ' is-dragging' : ''}${flash ? ' is-flash' : ''}`}
@@ -944,7 +951,7 @@ function MilestoneRow({
       style={style}
     >
       <div
-        className={`rm-milestone${selected ? ' is-selected' : ''}${panelOpen ? ' is-panel-open' : ''}`}
+        className={`rm-milestone${done ? ' is-done' : ''}${selected ? ' is-selected' : ''}${panelOpen ? ' is-panel-open' : ''}`}
         style={{ ['--cat' as string]: color }}
       >
         <button
@@ -959,8 +966,9 @@ function MilestoneRow({
           onClick={onClick}
         >
           <span className="rm-milestone__kicker">
-            <span className="rm-milestone__gem" aria-hidden="true" />
+            {done ? <Icon name="check" size={13} /> : <span className="rm-milestone__gem" aria-hidden="true" />}
             {t.drawer.milestone}
+            {done && ` · ${t.milestone.done}`}
           </span>
           <span className="rm-milestone__title">{item.title}</span>
           <span className="rm-milestone__when">
@@ -994,6 +1002,7 @@ function TaskRow({
   date,
   category,
   milestone,
+  milestoneDone,
   milestoneColor,
   flash,
   onOpenMilestone,
@@ -1013,6 +1022,7 @@ function TaskRow({
   date: Date;
   category: Category | undefined;
   milestone: Milestone | undefined;
+  milestoneDone: boolean;
   /** The linked milestone's category color, for its chip. */
   milestoneColor: string | undefined;
   flash: boolean;
@@ -1087,10 +1097,10 @@ function TaskRow({
                 {milestone && (
                   <button
                     type="button"
-                    className="rm-card__ms"
+                    className={`rm-card__ms${milestoneDone ? ' is-done' : ''}`}
                     style={{ ['--ms' as string]: milestoneColor ?? 'var(--muted)' }}
-                    aria-label={t.roadmap.showMilestone(milestone.title)}
-                    title={t.roadmap.showMilestone(milestone.title)}
+                    aria-label={t.roadmap.showMilestone(milestone.title, milestoneDone)}
+                    title={t.roadmap.showMilestone(milestone.title, milestoneDone)}
                     onClick={(e) => {
                       e.stopPropagation();
                       onOpenMilestone();
@@ -1098,7 +1108,7 @@ function TaskRow({
                     onPointerDown={(e) => e.stopPropagation()}
                     onKeyDown={(e) => e.stopPropagation()}
                   >
-                    <Icon name="diamond" size={11} />
+                    <Icon name={milestoneDone ? 'check' : 'diamond'} size={11} />
                     <span className="rm-card__ms-title">{milestone.title}</span>
                   </button>
                 )}

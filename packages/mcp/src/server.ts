@@ -12,6 +12,7 @@ import {
   isSortRules,
   sortTasks,
   type Category,
+  doneMilestoneIds,
   type Milestone,
   type Note,
   type Services,
@@ -49,13 +50,14 @@ function taskView(task: Task, categories: Map<string, Category>, milestones: Map
   };
 }
 
-function milestoneView(m: Milestone, categories: Map<string, Category>) {
+function milestoneView(m: Milestone, categories: Map<string, Category>, done: ReadonlySet<string>) {
   return {
     id: m.id,
     title: m.title,
     description: m.description,
     date: m.date,
     category: categories.get(m.categoryId)?.name ?? m.categoryId,
+    done: done.has(m.id),
     created_at: m.createdAt,
     updated_at: m.updatedAt,
   };
@@ -118,6 +120,7 @@ export function createTaskBoardServer(
 
   const categoryMap = () => new Map(board.categories.list().map((c) => [c.id, c]));
   const milestoneMap = () => new Map(board.milestones.list().map((m) => [m.id, m]));
+  const doneMilestones = () => doneMilestoneIds(board.tasks.list({ includeArchived: true }));
   const view = (task: Task) => taskView(task, categoryMap(), milestoneMap());
 
   /** Milestone inputs are an id or a title (case-insensitive, must be unique). */
@@ -390,18 +393,20 @@ export function createTaskBoardServer(
     'list_milestones',
     {
       title: 'List milestones',
-      description: 'List roadmap milestones by date, with the titles of their linked tasks.',
+      description:
+        'List roadmap milestones by date, with the titles of their linked tasks. `done` is automatic: true when a milestone has linked tasks and all of them are done.',
       inputSchema: { category: z.string().optional().describe('Category name (case-insensitive)') },
       annotations: READ,
     },
     handle((a) => {
       const categories = categoryMap();
       const categoryId = a.category === undefined ? undefined : categoryIdByName(a.category);
+      const done = doneMilestones();
       return board.milestones
         .list()
         .filter((m) => !categoryId || m.categoryId === categoryId)
         .map((m) => ({
-          ...milestoneView(m, categories),
+          ...milestoneView(m, categories, done),
           tasks: board.tasks.list({ milestoneId: m.id }).map((t) => ({ id: t.id, title: t.title, due_at: t.dueAt })),
         }));
     }),
@@ -429,6 +434,7 @@ export function createTaskBoardServer(
           categoryId: a.category === undefined ? undefined : categoryIdByName(a.category),
         }),
         categoryMap(),
+        doneMilestones(),
       ),
     ),
   );
@@ -457,6 +463,7 @@ export function createTaskBoardServer(
           categoryId: a.category === undefined ? undefined : categoryIdByName(a.category),
         }),
         categoryMap(),
+        doneMilestones(),
       ),
     ),
   );

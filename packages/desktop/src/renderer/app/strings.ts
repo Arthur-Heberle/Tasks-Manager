@@ -110,9 +110,9 @@ export const t = {
     noDescription: 'No description.',
     collapse: 'Collapse',
     expand: (title: string) => `Show details of “${title}”`,
-    milestoneLabel: (title: string, day: string) => `Milestone “${title}”, ${day}`,
+    milestoneLabel: (title: string, day: string, done: boolean) => `Milestone “${title}”, ${day}${done ? ', done' : ''}`,
     linkedTo: (title: string) => `Milestone: ${title}`,
-    showMilestone: (title: string) => `Show milestone “${title}” and its tasks`,
+    showMilestone: (title: string, done: boolean) => `Show milestone “${title}”${done ? ' (done)' : ''} and its tasks`,
     linkedTasksOf: (title: string) => `Show the tasks linked to “${title}”`,
     hint: 'Click a card to open it · Drag along the line to change dates · Double-click the line to add a task on that spot’s date · Ctrl+click to select · Shift+click to select a range · Ctrl + wheel to zoom',
     layout: 'Layout',
@@ -156,7 +156,7 @@ export const t = {
 
   blackboard: {
     label: 'Board',
-    hint: 'Double-click to add a task · Drag anything to move it · Drag the dot under a card to a milestone to link it · Drag an arrow to bend it, click it to edit or unlink · Ctrl+click or Shift+drag to select · Drag empty space to pan · Scroll to zoom',
+    hint: 'Double-click to add a task · Drag anything to move it · Drag the dot under a card to a milestone to link it · Drag an arrow to bend it, click it to edit or unlink · Ctrl+click or Shift+drag to select, Delete to remove · Drag empty space to pan · Scroll to zoom',
     empty: 'Double-click anywhere to add a task.',
     noMatches: 'No tasks or milestones match the filter.',
     draft: 'New task title',
@@ -189,6 +189,7 @@ export const t = {
     cancel: 'Cancel',
     delete: 'Delete',
     deleteConfirm: 'Delete this milestone? Its tasks stay.',
+    done: 'Done',
     linkedTitle: 'Linked tasks',
     panelEmpty: 'No tasks are linked to this milestone yet.',
     noDueDate: 'No due date',

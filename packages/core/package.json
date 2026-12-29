@@ -7,7 +7,8 @@
   "types": "dist/index.d.ts",
   "exports": {
     ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
-    "./sort": { "types": "./dist/domains/tasks/sort.d.ts", "default": "./dist/domains/tasks/sort.js" }
+    "./sort": { "types": "./dist/domains/tasks/sort.d.ts", "default": "./dist/domains/tasks/sort.js" },
+    "./milestones": { "types": "./dist/domains/milestones/done.d.ts", "default": "./dist/domains/milestones/done.js" }
   },
   "scripts": {
     "build": "tsc -p ."

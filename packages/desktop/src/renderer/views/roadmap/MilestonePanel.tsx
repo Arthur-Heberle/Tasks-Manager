@@ -22,6 +22,7 @@ export function sortLinked(tasks: readonly Task[]): Task[] {
 export function MilestonePanel({
   milestone,
   category,
+  done,
   linked,
   isOnLine,
   onGoTo,
@@ -30,6 +31,8 @@ export function MilestonePanel({
 }: {
   milestone: Milestone;
   category: Category | undefined;
+  /** All its linked tasks are done. */
+  done: boolean;
   linked: readonly Task[];
   /** Whether the task shows on the line now (dated and not hidden by the Roadmap filter / search). */
   isOnLine: (task: Task) => boolean;
@@ -53,7 +56,7 @@ export function MilestonePanel({
   return (
     <aside
       ref={panelRef}
-      className="drawer ms-panel"
+      className={`drawer ms-panel${done ? ' is-done' : ''}`}
       role="dialog"
       aria-label={milestone.title}
       style={{ ['--cat' as string]: color }}
@@ -61,7 +64,8 @@ export function MilestonePanel({
       <header className="drawer__head ms-panel__head">
         <div className="ms-panel__heading">
           <span className="ms-panel__kicker">
-            <Icon name="diamond" size={12} /> {t.drawer.milestone}
+            <Icon name={done ? 'check' : 'diamond'} size={12} /> {t.drawer.milestone}
+            {done && ` · ${t.milestone.done}`}
           </span>
           <h2 className="ms-panel__title">{milestone.title}</h2>
           <p className="ms-panel__when">

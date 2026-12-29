@@ -24,7 +24,7 @@ uses the agent's own subscription, so no API key is needed.
 | `update_subtask` | `subtask_id`, `title?`, `note?` (null clears), `done?` | subtask (ticking the last one completes the task; unticking on a done task moves it to doing) |
 | `delete_subtask` | `subtask_id` | ok (permanent) |
 | `list_categories` | – | categories (`id`, `name`, `color`, `abbreviation`, `is_default`) |
-| `list_milestones` | `category?` | milestones by date, each with its linked tasks |
+| `list_milestones` | `category?` | milestones by date, each with `done` (automatic: all its linked tasks are done) and its linked tasks |
 | `create_milestone` | `title`, `date`, `description?`, `category?` | milestone |
 | `update_milestone` | `milestone`, `title?`, `date?`, `description?`, `category?` | milestone (its tasks don't move) |
 | `delete_milestone` | `milestone` | ok (its tasks stay, unlinked) |

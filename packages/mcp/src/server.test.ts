@@ -150,6 +150,11 @@ describe('taskboard MCP server', () => {
     await call('update_task', { id: t.id, due_at: '2026-02-12T09:00:00Z' });
     const listed = (await call('list_milestones')).json;
     expect(listed[0]).toMatchObject({ date: '2026-02-12T09:00:00.000Z', tasks: [{ id: t.id, title: 'Revise' }] });
+    expect(listed[0].done).toBe(false);
+    await call('complete_task', { id: t.id });
+    expect((await call('list_milestones')).json[0].done).toBe(true);
+    await call('move_task', { id: t.id, status: 'doing' });
+    expect((await call('list_milestones')).json[0].done).toBe(false);
     expect((await call('list_tasks', { milestone: m.id })).json).toHaveLength(1);
     expect((await call('list_milestones', { category: 'Work' })).json).toEqual([]);
 

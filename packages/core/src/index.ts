@@ -65,6 +65,7 @@ export * from './domains/notes/model.js';
 export * from './domains/reminders/model.js';
 export * from './domains/subtasks/model.js';
 export * from './domains/milestones/model.js';
+export * from './domains/milestones/done.js';
 export * from './domains/boardLayout/model.js';
 export { CategoryService } from './domains/categories/service.js';
 export { TaskService } from './domains/tasks/service.js';

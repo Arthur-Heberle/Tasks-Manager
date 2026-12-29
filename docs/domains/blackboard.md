@@ -11,7 +11,11 @@ called Board before 1.8.0 and keeps the id `board`, so a saved `lastView` still 
   an empty title cancels. To do, default due date, category = the single selected chip, else Tasks. If the current filter
   or search hides the new task, a toast says so.
 - **Move**: drag a card or milestone. Ctrl+click adds to the selection, Shift+drag selects everything the box touches,
-  and dragging one selected item moves them all. The Delete key never removes a task, milestone or link here (only an arrow's highlighted dot).
+  and dragging one selected item moves them all. Esc, or selecting an arrow, clears the selection.
+- **Delete** (1.10.0): the Delete key archives the selected tasks (toast with Undo; they keep their spot) and deletes the
+  selected milestones after one confirm (no Undo; Cancel keeps everything, tasks included). Same rule as the Roadmap.
+  Ignored while typing, in a dialog or with a task open. With an arrow selected it only removes the highlighted dot.
+- **Finished milestones** show a check mark and a struck-through, dimmed title (see [milestones](milestones.md)).
 - **Open**: click a card for the detail drawer, a milestone for its dialog. "New milestone" creates one.
 - **Arrows**: drag the chalk dot under a card onto a milestone to link (replaces the old link; the milestone follow rule
   in [milestones](milestones.md) applies).

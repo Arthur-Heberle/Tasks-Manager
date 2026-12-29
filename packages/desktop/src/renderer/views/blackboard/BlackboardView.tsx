@@ -24,6 +24,7 @@ import { t } from '../../app/strings.js';
 import { useToast } from '../../app/toast.js';
 import { MilestoneDialog } from '../roadmap/MilestoneDialog.js';
 import { stepScale } from '../roadmap/timeline.js';
+import { useConfirm } from '../shared/Dialog.js';
 import { FilterChips } from '../shared/FilterChips.js';
 import { filterTasks, quickAddCategoryId } from '../shared/filters.js';
 import { Icon } from '../shared/Icon.js';
@@ -57,9 +58,10 @@ export function BlackboardView() {
 
 function Blackboard() {
   const { tasks, milestones, categories, positions, arrows, actions } = useTaskData();
-  const { filters: shared } = useViewState();
+  const { filters: shared, openTaskId } = useViewState();
   const { settings, update } = useSettings();
   const showToast = useToast();
+  const confirm = useConfirm();
   const flow = useReactFlow<BoardNode, ArrowEdge>();
   const canvas = useRef<HTMLDivElement>(null);
   const [dialog, setDialog] = useState<{ milestone?: Milestone } | null>(null);
@@ -185,6 +187,54 @@ function Blackboard() {
       ),
     );
 
+  // ---- selected items: Delete removes them, Esc deselects ----
+  const clearSelection = () => setNodes((prev) => prev.map((n) => (n.selected ? { ...n, selected: false } : n)));
+  const deleting = useRef(false);
+  const deleteSelected = async (selected: readonly BoardNode[]) => {
+    if (deleting.current) return;
+    deleting.current = true;
+    try {
+      const ids = (type: BoardPosition['kind']) => selected.filter((n) => n.type === type).map((n) => itemId(n.id));
+      const taskIds = ids('task');
+      const milestoneIds = ids('milestone');
+      if (milestoneIds.length) {
+        const ok = await confirm(t.roadmap.deleteMilestones(milestoneIds.length), {
+          confirmLabel: t.milestone.delete,
+          danger: true,
+        });
+        if (!ok) return;
+        for (const id of milestoneIds) await actions.deleteMilestone(id);
+      }
+      if (taskIds.length && (await actions.deleteTasks(taskIds))) {
+        showToast({
+          message: t.roadmap.archivedMany(taskIds.length),
+          action: { label: t.undo, run: () => void actions.restoreTasks(taskIds) },
+        });
+      }
+    } finally {
+      deleting.current = false;
+    }
+  };
+
+  // Not while typing, in a dialog or with a task open.
+  const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyHandler.current = (e) => {
+    if (e.key !== 'Delete' && e.key !== 'Escape') return;
+    if (e.defaultPrevented || openTaskId || dialog || document.querySelector('.modal')) return;
+    const el = e.target as HTMLElement | null;
+    if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
+    const selected = nodes.filter((n) => n.selected);
+    if (!selected.length) return;
+    e.preventDefault();
+    if (e.key === 'Escape') clearSelection();
+    else void deleteSelected(selected);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => keyHandler.current(e);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   // ---- arrows ----
   const [selectedArrow, setSelectedArrow] = useState<string | null>(null);
   useEffect(() => {
@@ -231,7 +281,10 @@ function Blackboard() {
             // Not while the data is catching up with a changed link.
             points: shape?.milestoneId === milestoneId ? shape.points : [],
             selected: selectedArrow === taskId,
-            onSelect: () => setSelectedArrow(taskId),
+            onSelect: () => {
+              clearSelection(); // so Delete never means both the arrow's bend and the selected items
+              setSelectedArrow(taskId);
+            },
             onShape: (points) => void saveShape({ taskId, milestoneId, points }),
             onUnlink: () => void unlink(taskId),
           },
@@ -327,6 +380,7 @@ function Blackboard() {
           onNodeDragStart={() => setSelectedArrow(null)}
           onNodeDragStop={(_e, _node, moved) => saveMoved(moved)}
           onSelectionDragStop={(_e, moved) => saveMoved(moved)}
+          onSelectionStart={() => setSelectedArrow(null)}
           onPaneClick={() => setSelectedArrow(null)}
           onNodeClick={(e, node) => {
             setSelectedArrow(null);
@@ -346,7 +400,7 @@ function Blackboard() {
           selectionMode={SelectionMode.Partial}
           // The wheel zooms (React Flow's default); dragging empty space pans.
           zoomOnDoubleClick={false}
-          // Space toggles a focused card, cards take focus themselves, and Delete must not remove anything.
+          // Space toggles a focused card, cards take focus themselves, and Delete is handled above (it asks and has Undo).
           panActivationKeyCode={null}
           deleteKeyCode={null}
           nodesFocusable={false}

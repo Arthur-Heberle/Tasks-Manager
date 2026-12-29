@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { doneMilestoneIds } from '@taskboard/core/milestones';
 import type {
   Category,
   Milestone,
@@ -73,6 +74,8 @@ export interface TaskData extends Snapshot {
   version: number;
   defaultCategory: Category | undefined;
   categoryById: ReadonlyMap<string, Category>;
+  /** Milestones whose linked tasks are all done. */
+  doneMilestones: ReadonlySet<string>;
   actions: TaskActions;
 }
 
@@ -239,6 +242,7 @@ export function TaskDataProvider({ api, onError, children }: TaskDataProviderPro
       version,
       defaultCategory: snapshot.categories.find((c) => c.isDefault),
       categoryById: new Map(snapshot.categories.map((c) => [c.id, c])),
+      doneMilestones: doneMilestoneIds([...snapshot.tasks, ...snapshot.archived]),
       actions,
     }),
     [snapshot, status, error, version, actions],
